@@ -8,7 +8,6 @@ import {
   Moon,
   LogOut,
   Trash2,
-  Activity,
   Clock,
   Cpu,
 } from "lucide-react";
@@ -54,17 +53,18 @@ export const SettingsPage = () => {
     },
   });
 
-  const tokenUsed = user?.usage?.tokenUsed || 0;
-  const tokenLimit = user?.usage?.tokenLimit || 10000;
+  const tokenUsed = user?.usage?.tokenUsed;
+  const tokenLimit = user?.usage?.tokenLimit;
+  const hasQuota = Number.isFinite(tokenUsed) && tokenLimit > 0;
   const remaining = Math.max(0, tokenLimit - tokenUsed);
-  const totalLifetime = user?.usage?.totalTokenUsed || 0;
-  const resetAt = user?.usage?.resetAt ? new Date(user.usage.resetAt).toLocaleString() : "N/A";
+  const totalLifetime = user?.usage?.totalTokenUsed;
+  const resetAt = user?.usage?.resetAt ? new Date(user.usage.resetAt).toLocaleString() : null;
   const usagePct = Math.min(100, Math.round((tokenUsed / tokenLimit) * 100));
 
   const chats = chatsData?.chats || [];
 
   return (
-    <div className="flex h-[var(--app-height,100dvh)] w-full overflow-hidden overscroll-none bg-white dark:bg-slate-950">
+    <div className="workspace-shell flex h-[var(--app-height,100dvh)] w-full overflow-hidden overscroll-none">
       <Sidebar />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -80,14 +80,14 @@ export const SettingsPage = () => {
             </button>
           )}
           <h1 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Profile, Usage & Settings
+            Settings
           </h1>
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="mx-auto max-w-3xl space-y-6">
+          <div className="mx-auto max-w-3xl space-y-7 py-3 sm:py-5">
             {/* User Details */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/40">
+            <section className="settings-section">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                   <User className="h-5 w-5" />
@@ -102,77 +102,80 @@ export const SettingsPage = () => {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+              <div className="mt-4 flex items-center gap-2 rounded-xl px-0 py-1 text-xs text-slate-600 dark:text-slate-300">
                 <Cpu className="h-4 w-4 text-slate-400" />
-                <span>Active default model:</span>
-                <span className="font-mono font-medium">{selectedModel || "Auto"}</span>
+                <span>Default model</span>
+                <span className="min-w-0 break-all font-mono font-medium">{selectedModel || "Auto"}</span>
               </div>
             </section>
 
             <AccountSecurity />
 
             {/* Token Usage Dashboard */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/40">
-              <div className="mb-4 flex items-center justify-between">
+            <section className="settings-section">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-slate-600 dark:text-slate-400" />
                   <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Token Usage & Quota
+                    Token usage
                   </h2>
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                  <Clock className="h-3.5 w-3.5" />
-                  Resets: {resetAt}
-                </span>
+                {resetAt && (
+                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                    <Clock className="h-3.5 w-3.5" />
+                    Resets: {resetAt}
+                  </span>
+                )}
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+              <div className="usage-stats grid grid-cols-3 gap-2">
+                <div className="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
                   <p className="text-xs text-slate-500">Window Used</p>
                   <p className="mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
-                    {tokenUsed.toLocaleString()}
+                    {tokenUsed?.toLocaleString() ?? "—"}
                   </p>
                 </div>
-                <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+                <div className="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
                   <p className="text-xs text-slate-500">Remaining</p>
-                  <p className="mt-1 text-xl font-semibold text-emerald-600 dark:text-emerald-400">
-                    {remaining.toLocaleString()}
+                  <p className="mt-1 text-xl font-semibold text-[var(--accent)]">
+                    {hasQuota ? remaining.toLocaleString() : "—"}
                   </p>
                 </div>
-                <div className="rounded-xl border border-slate-200 p-3.5 dark:border-slate-800">
+                <div className="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
                   <p className="text-xs text-slate-500">Lifetime Total</p>
                   <p className="mt-1 text-xl font-semibold text-slate-900 dark:text-slate-100">
-                    {totalLifetime.toLocaleString()}
+                    {totalLifetime?.toLocaleString() ?? "—"}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4">
-                <div className="mb-1 flex justify-between text-xs text-slate-500">
-                  <span>Current quota window</span>
-                  <span>{usagePct}%</span>
+              {hasQuota && (
+                <div className="mt-4">
+                  <div className="mb-1 flex justify-between text-xs text-slate-500">
+                    <span>Current quota window</span>
+                    <span>{usagePct}%</span>
+                  </div>
+                  <div role="progressbar" aria-label="Token quota used" aria-valuenow={usagePct} aria-valuemin={0} aria-valuemax={100} className="quota-progress h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        usagePct >= 90 ? "bg-red-500" : "bg-[var(--accent)]"
+                      }`}
+                      style={{ width: `${usagePct}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                  <div
-                    className={`h-full rounded-full transition-all ${
-                      usagePct >= 90 ? "bg-red-500" : "bg-slate-900 dark:bg-slate-100"
-                    }`}
-                    style={{ width: `${usagePct}%` }}
-                  />
-                </div>
-              </div>
+              )}
             </section>
 
             {/* Per-Conversation Token Stats */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/40">
+            <section className="settings-section">
               <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Per-Conversation Token Statistics
+                Conversation usage
               </h2>
               {chats.length === 0 ? (
                 <p className="text-xs text-slate-500">No conversations recorded yet.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="usage-table w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
                         <th className="py-2 pr-3 font-medium">Conversation</th>
@@ -194,10 +197,10 @@ export const SettingsPage = () => {
                             {chat.model}
                           </td>
                           <td className="py-2 pr-3 text-slate-600 dark:text-slate-400">
-                            {chat.messageCount || 0}
+                            {chat.messageCount ?? "—"}
                           </td>
                           <td className="py-2 text-right font-mono text-slate-700 dark:text-slate-300">
-                            {(chat.usage?.totalTokens || 0).toLocaleString()}
+                            {chat.usage?.totalTokens?.toLocaleString() ?? "—"}
                           </td>
                         </tr>
                       ))}
@@ -208,7 +211,7 @@ export const SettingsPage = () => {
             </section>
 
             {/* Appearance */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/40">
+            <section className="settings-section">
               <h2 className="mb-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Appearance
               </h2>
@@ -231,7 +234,7 @@ export const SettingsPage = () => {
             </section>
 
             {/* Session & Danger Zone */}
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50/40 p-5 dark:border-red-900/40 dark:bg-red-950/10">
+            <section className="account-actions flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Account Actions

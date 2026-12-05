@@ -1,32 +1,39 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  Bot,
+  ArrowUpRight,
+  Network, Code2, Wrench, Database,
   User as UserIcon,
   Copy,
   Check,
   RotateCcw,
   ArrowDown,
-  Sparkles,
+
   AlertCircle,
 } from "lucide-react";
+import { useAuthStore } from "../store/useAuthStore";
+import { BrandMark } from "./Brand";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
 const PROMPT_SUGGESTIONS = [
   {
     title: "System Design",
-    prompt: "Design a rate-limited, multi-region SSE streaming API in Node.js and explain the tradeoffs.",
+    icon: Network,
+    prompt: "Design a streaming API and explain its tradeoffs.",
   },
   {
     title: "Code Review",
-    prompt: "What are the most common race conditions in MongoDB quota enforcement and how do atomic updates fix them?",
+    icon: Code2,
+    prompt: "How do atomic updates prevent quota race conditions?",
   },
   {
     title: "Debug & Refactor",
-    prompt: "Explain how to safely render user-generated Markdown in React without XSS vulnerabilities.",
+    icon: Wrench,
+    prompt: "Explain how to safely render Markdown in React.",
   },
   {
     title: "SQL vs NoSQL",
-    prompt: "Compare MongoDB aggregation pipelines vs PostgreSQL CTEs for analytics workloads in a concise table.",
+    icon: Database,
+    prompt: "Compare MongoDB and PostgreSQL for analytics.",
   },
 ];
 
@@ -41,6 +48,8 @@ export const MessageList = ({
   onRetryFailed,
   isRegenerating = false,
 }) => {
+  const user = useAuthStore((s) => s.user);
+  const firstName = user?.name?.trim().split(/\s+/)[0];
   const scrollRef = useRef(null);
   const [showJumpButton, setShowJumpButton] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
@@ -79,32 +88,18 @@ export const MessageList = ({
 
   if (messages.length === 0 && !isStreaming && !lastFailedPrompt) {
     return (
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-6 sm:px-4 sm:py-10">
-        <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center text-center">
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-900 text-white sm:mb-4 sm:h-12 sm:w-12 dark:bg-slate-100 dark:text-slate-900">
-            <Sparkles className="h-5 w-5 sm:h-6 sm:w-6" />
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
-            Welcome to NexusAI
-          </h1>
-          <p className="mt-1.5 text-xs text-slate-500 sm:mt-2 sm:text-sm dark:text-slate-400">
-            AI workspace with real-time streaming and persistent conversation memory.
-          </p>
-
-          <div className="mt-5 grid w-full gap-2.5 text-left sm:mt-8 sm:grid-cols-2 sm:gap-3">
+      <div className="flex min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+        <div className="welcome-content">
+          <BrandMark className="welcome-mark" />
+          <h1 className="display-heading">{firstName ? `Welcome back, ${firstName}` : "Welcome to NexusAI"}</h1>
+          <p className="welcome-intro">Write a message or start with one of these prompts.</p>
+          <div className="suggestion-grid">
             {PROMPT_SUGGESTIONS.map((item) => (
-              <button
-                key={item.title}
-                type="button"
-                onClick={() => onSelectSuggestion?.(item.prompt)}
-                className="rounded-xl border border-slate-200 bg-white p-3 transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 sm:p-4 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700 dark:hover:bg-slate-900 cursor-pointer"
-              >
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  {item.title}
-                </p>
-                <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
-                  {item.prompt}
-                </p>
+              <button key={item.title} type="button" className="suggestion-card" onClick={() => onSelectSuggestion?.(item.prompt)}>
+                <item.icon size={18} className="suggestion-icon" aria-hidden="true" />
+                <strong>{item.title}</strong>
+                <span>{item.prompt}</span>
+                <ArrowUpRight className="suggestion-arrow" size={15} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -120,7 +115,7 @@ export const MessageList = ({
         onScroll={handleScroll}
         className="h-full overflow-y-auto overscroll-contain px-3 py-4 sm:px-4 sm:py-6"
       >
-        <div className="mx-auto max-w-3xl space-y-6">
+        <div className="message-thread mx-auto max-w-3xl space-y-7">
           {messages.map((msg, idx) => {
             const isUser = msg.role === "user";
             const isLastAssistant = !isUser && idx === messages.length - 1 && !isStreaming;
@@ -132,15 +127,15 @@ export const MessageList = ({
               >
                 {!isUser && (
                   <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                    <Bot className="h-4 w-4" />
+                    <BrandMark className="assistant-mark" />
                   </div>
                 )}
 
                 <div
-                  className={`group min-w-0 max-w-[88%] sm:max-w-[85%] ${
+                  className={`group min-w-0 max-w-[calc(100%-2.75rem)] ${
                     isUser
-                      ? "rounded-2xl bg-slate-900 px-3.5 py-2.5 text-sm text-white sm:px-4 sm:py-3 dark:bg-slate-100 dark:text-slate-900"
-                      : "flex-1 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5 dark:border-slate-800 dark:bg-slate-900/50"
+                      ? "user-bubble"
+                      : "assistant-message flex-1 py-1"
                   }`}
                 >
                   {isUser ? (
@@ -148,9 +143,9 @@ export const MessageList = ({
                   ) : (
                     <>
                       <MarkdownRenderer content={msg.content} />
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-slate-800/80">
-                        <div className="flex items-center gap-2">
-                          {msg.model && <span className="font-mono">{msg.model}</span>}
+                      <div className="response-controls mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-slate-800/80">
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          {msg.model && <span className="break-all font-mono">{msg.model}</span>}
                           {msg.status === "aborted" && (
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                               Stopped
@@ -213,9 +208,9 @@ export const MessageList = ({
           {isStreaming && (
             <div className="flex gap-3.5 justify-start">
               <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                <Bot className="h-4 w-4 animate-pulse" />
+                <BrandMark />
               </div>
-              <div className="flex-1 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900/50">
+              <div className="min-w-0 flex-1 py-1">
                 {streamingContent ? (
                   <MarkdownRenderer content={streamingContent} />
                 ) : (

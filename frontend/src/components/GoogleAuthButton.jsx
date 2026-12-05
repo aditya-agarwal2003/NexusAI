@@ -1,5 +1,5 @@
-import React, { useState, useRef } from "react";
-import { GoogleLogin } from "@react-oauth/google";
+import React, { useState, useRef, useEffect } from "react";
+import { GoogleLogin, useGoogleOAuth } from "@react-oauth/google";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useAuthStore } from "../store/useAuthStore";
@@ -11,11 +11,25 @@ export const GoogleAuthButton = ({
   disabled = false,
 }) => {
   const navigate = useNavigate();
+  const { scriptLoadedSuccessfully } = useGoogleOAuth();
+  const theme = useUIStore((s) => s.theme);
   const setUser = useAuthStore((s) => s.setUser);
   const addToast = useUIStore((s) => s.addToast);
 
   const [loading, setLoading] = useState(false);
   const pending = useRef(false);
+  const containerRef = useRef(null);
+  const [buttonWidth, setButtonWidth] = useState(undefined);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const measure = () => setButtonWidth(Math.min(400, container.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [scriptLoadedSuccessfully]);
 
   const handleSuccess = async (response) => {
     if (pending.current || disabled) return;
@@ -57,13 +71,22 @@ export const GoogleAuthButton = ({
     }
   };
 
-  if (!import.meta.env.VITE_GOOGLE_CLIENT_ID) {
+  if (!import.meta.env.VITE_GOOGLE_CLIENT_ID || !scriptLoadedSuccessfully) {
     return null;
   }
 
   return (
-    <div className="mb-5 space-y-4">
-      <div className="flex min-w-0 justify-center">
+    <div className="mt-5 space-y-4">
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+
+        <span className="text-xs text-slate-400">
+          or
+        </span>
+
+        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+      </div>
+      <div ref={containerRef} className="flex min-w-0 justify-center">
         {loading ? (
           <p
             role="status"
@@ -88,23 +111,14 @@ export const GoogleAuthButton = ({
                 ? "signup_with"
                 : "continue_with"
             }
-            theme="outline"
+            theme={theme === "dark" ? "filled_black" : "outline"}
+            width={buttonWidth}
             size="large"
             shape="rectangular"
             logo_alignment="left"
             useOneTap={false}
           />
         )}
-      </div>
-
-      <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-
-        <span className="text-xs text-slate-400">
-          OR
-        </span>
-
-        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
       </div>
     </div>
   );

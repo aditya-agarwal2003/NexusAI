@@ -8,7 +8,7 @@ export const ChatInput = ({
   onStop,
   isStreaming = false,
   disabled = false,
-  placeholder = "Message NexusAI... (Enter to send, Shift+Enter for new line)",
+  placeholder = "Message NexusAI…",
 }) => {
   const textareaRef = useRef(null);
 
@@ -29,9 +29,9 @@ export const ChatInput = ({
   };
 
   return (
-    <div className="shrink-0 border-t border-slate-200/80 bg-white/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:px-4 sm:pt-3 dark:border-slate-800/80 dark:bg-slate-950/95">
+    <div className="shrink-0 px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3">
       <div className="mx-auto max-w-3xl">
-        <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs focus-within:ring-2 focus-within:ring-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:focus-within:ring-slate-600">
+        <div className="chat-composer flex items-end gap-3">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -49,7 +49,7 @@ export const ChatInput = ({
               type="button"
               onClick={onStop}
               aria-label="Stop generating"
-              className="flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-red-600 px-3 text-xs font-medium text-white transition-colors hover:bg-red-700 cursor-pointer"
+              className="composer-stop"
             >
               <Square className="h-3.5 w-3.5 fill-current" />
               <span>Stop</span>
@@ -60,14 +60,15 @@ export const ChatInput = ({
               onClick={onSend}
               disabled={disabled || !value.trim()}
               aria-label="Send message"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200 cursor-pointer"
+              className="composer-send"
             >
               <ArrowUp className="h-4 w-4" />
             </button>
           )}
         </div>
-        <p className="mt-1.5 text-center text-[11px] text-slate-400 dark:text-slate-500">
-          NexusAI can make mistakes. Verify important code and facts.
+        <p className="mt-2 flex flex-wrap justify-between gap-x-3 text-[11px] text-slate-400 dark:text-slate-500">
+          <span>Check important facts and code.</span>
+          <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line</span>
         </p>
       </div>
     </div>

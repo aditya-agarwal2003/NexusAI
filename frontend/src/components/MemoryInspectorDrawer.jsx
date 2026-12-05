@@ -17,7 +17,7 @@ export const MemoryInspectorDrawer = ({ chatId, open, onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex justify-end bg-black/40"
       onClick={onClose}
     >
       <aside
@@ -29,11 +29,11 @@ export const MemoryInspectorDrawer = ({ chatId, open, onClose }) => {
           <div className="flex items-center gap-2.5">
             <BrainCircuit className="h-5 w-5 text-slate-700 dark:text-slate-300" />
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <h2 className="font-[family-name:var(--display)] text-xl leading-tight">
                 Memory Inspector
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Context window & rolling summary state
+                Context window and running summary
               </p>
             </div>
           </div>
@@ -73,7 +73,7 @@ export const MemoryInspectorDrawer = ({ chatId, open, onClose }) => {
             </div>
           ) : memory ? (
             <>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900/60">
+              <div className="border-b border-slate-200 pb-5 dark:border-slate-800">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-700 dark:text-slate-300">
                   <span>Estimated Context Utilization</span>
                   <span>
@@ -97,20 +97,20 @@ export const MemoryInspectorDrawer = ({ chatId, open, onClose }) => {
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 text-center">
-                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
                   <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                     {memory.totalMessages}
                   </p>
                   <p className="text-[11px] text-slate-500">Total Msgs</p>
                 </div>
-                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <div className="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
                   <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                     {memory.summarizedTillMessageNumber}
                   </p>
                   <p className="text-[11px] text-slate-500">Summarized</p>
                 </div>
-                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <div className="border-l-2 border-slate-200 pl-3 dark:border-slate-700">
                   <p className="text-lg font-semibold text-slate-900 dark:text-slate-100">
                     {memory.unsummarizedMessageCount}
                   </p>
@@ -135,7 +135,7 @@ export const MemoryInspectorDrawer = ({ chatId, open, onClose }) => {
                   </div>
                 )}
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-700 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300">
+                <div className="border-t border-slate-200 pt-3 text-sm leading-relaxed text-slate-700 dark:border-slate-800 dark:text-slate-300">
                   {memory.summary ? (
                     <p className="whitespace-pre-wrap">{memory.summary}</p>
                   ) : (

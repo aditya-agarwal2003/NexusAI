@@ -1,6 +1,5 @@
 import React, { useState, useRef } from "react";
 import { GoogleLogin } from "@react-oauth/google";
-import { ShieldCheck, LockKeyhole } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
@@ -135,31 +134,26 @@ export const AccountSecurity = () => {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/40">
+    <section className="settings-section">
 
       <div className="mb-5 flex items-center gap-2">
-        <ShieldCheck className="h-5 w-5 text-slate-500" />
         <h2 className="text-sm font-semibold">
-          Account Security
+          Account security
         </h2>
       </div>
 
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
           <div>
             <h3 className="text-sm font-medium">
               Google Authentication
             </h3>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className={`security-status ${googleConnected ? "is-configured" : ""}`}>
               {googleConnected ? "Connected" : "Not connected"}
             </p>
           </div>
 
-          {googleConnected ? (
-            <span className="text-xs font-medium text-emerald-600">
-              Connected
-            </span>
-          ) : (
+          {!googleConnected && (
             <Button
               variant="outline"
               disabled={!googleEnabled || loading || Boolean(mode)}
@@ -173,14 +167,13 @@ export const AccountSecurity = () => {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <LockKeyhole className="h-4 w-4 text-slate-500" />
             <div>
               <h3 className="text-sm font-medium">
                 Email & Password
               </h3>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className={`security-status ${hasPassword ? "is-configured" : ""}`}>
                 {hasPassword
                   ? "Password configured"
                   : "No password configured"}
@@ -188,11 +181,7 @@ export const AccountSecurity = () => {
             </div>
           </div>
 
-          {hasPassword ? (
-            <span className="text-xs font-medium text-emerald-600">
-              Active
-            </span>
-          ) : (
+          {!hasPassword && (
             <Button
               variant="outline"
               disabled={!googleEnabled || loading || Boolean(mode)}

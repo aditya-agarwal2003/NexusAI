@@ -3,9 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   PanelLeft,
   Columns2,
-  Clock,
-  Zap,
-  Coins,
   ThumbsUp,
   Trash2,
   Send,
@@ -58,23 +55,19 @@ const SideCard = ({ label, sideKey, result, preferredSide, onVote }) => {
       {/* Measured Metrics */}
       <div className="mb-3 flex flex-wrap gap-2 text-[11px] text-slate-500 dark:text-slate-400">
         {result.ttftMs !== null && result.ttftMs !== undefined && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
-            <Zap className="h-3 w-3 text-amber-500" />
+          <span className="tabular-nums">
             TTFT: {result.ttftMs}ms
           </span>
         )}
         {result.totalMs !== null && result.totalMs !== undefined && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
-            <Clock className="h-3 w-3 text-sky-500" />
+          <span className="tabular-nums">
             Total: {result.totalMs}ms
           </span>
         )}
-        <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono dark:bg-slate-800">
-          In: {result.usage?.promptTokens || 0} / Out: {result.usage?.completionTokens || 0} tok
-        </span>
+        {result.usage?.promptTokens != null && <span>{result.usage.promptTokens} input tokens</span>}
+        {result.usage?.completionTokens != null && <span>{result.usage.completionTokens} output tokens</span>}
         {result.estimatedCost !== null && result.estimatedCost !== undefined && (
-          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 font-mono dark:bg-slate-800">
-            <Coins className="h-3 w-3 text-emerald-500" />
+          <span className="tabular-nums">
             ${result.estimatedCost.toFixed(6)}
           </span>
         )}
@@ -169,7 +162,7 @@ export const ComparePage = () => {
   };
 
   return (
-    <div className="flex h-[var(--app-height,100dvh)] w-full overflow-hidden overscroll-none bg-white dark:bg-slate-950">
+    <div className="workspace-shell flex h-[var(--app-height,100dvh)] w-full overflow-hidden overscroll-none">
       <Sidebar />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -187,19 +180,19 @@ export const ComparePage = () => {
             )}
             <Columns2 className="h-4 w-4 text-slate-700 dark:text-slate-300" />
             <h1 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              AI Model Comparison Arena
+              Comparisons
             </h1>
           </div>
         </header>
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <div className="mx-auto max-w-6xl space-y-6">
-            {/* Prompt & Model Selection Bar */}
+          <div className="mx-auto max-w-4xl space-y-7 py-3 sm:py-5">
+            <h2 className="display-heading">Compare models</h2>
             <form
               onSubmit={handleSubmit}
-              className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/40"
+              className="border-b border-slate-200 pb-6 dark:border-slate-800"
             >
-              <div className="mb-3 flex flex-wrap items-center gap-3">
+              <div className="comparison-models mb-3 flex flex-wrap items-center gap-3">
                 <ModelSelector
                   models={models}
                   value={modelA}
@@ -221,14 +214,15 @@ export const ComparePage = () => {
 
               <div className="flex flex-col gap-3 sm:flex-row">
                 <textarea
+                  aria-label="Comparison prompt"
                   rows={2}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   disabled={!canCompare}
                   placeholder={
                     canCompare
-                      ? "Enter a prompt to test both models side-by-side..."
-                      : "Comparison Arena requires at least two distinct models. Currently only OpenRouter Free — Auto Select is enabled."
+                      ? "Write a prompt for both models…"
+                      : "Two available models are needed to compare responses."
                   }
                   className="flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
                 />
@@ -291,13 +285,13 @@ export const ComparePage = () => {
             {/* Comparison History */}
             <section className="space-y-3 pt-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                Recent Comparisons
+                Recent comparisons
               </h2>
               {isLoadingHistory ? (
                 <Skeleton className="h-24 w-full rounded-xl" />
               ) : (historyData?.comparisons || []).length === 0 ? (
-                <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500 dark:border-slate-800">
-                  No comparisons yet. Submit a prompt above to benchmark two models side by side.
+                <p className="py-2 text-sm text-slate-500">
+                  Your comparisons will appear here.
                 </p>
               ) : (
                 <div className="space-y-2">

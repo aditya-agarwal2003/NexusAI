@@ -14,7 +14,7 @@ import {
   LogOut,
   Settings,
   Columns2,
-  Sparkles,
+
   PanelLeftClose,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -22,6 +22,7 @@ import { groupChatsByDate } from "../lib/dateGroups";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 import { Button } from "./ui/Button";
+import { Brand } from "./Brand";
 import { Dialog } from "./ui/Dialog";
 import { Skeleton } from "./ui/Skeleton";
 
@@ -113,8 +114,9 @@ export const Sidebar = ({ activeChatId }) => {
     renameMutation.mutate({ chatId, topic: trimmed });
   };
 
-  const tokenUsed = user?.usage?.tokenUsed || 0;
-  const tokenLimit = user?.usage?.tokenLimit || 10000;
+  const tokenUsed = user?.usage?.tokenUsed;
+  const tokenLimit = user?.usage?.tokenLimit;
+  const hasQuota = Number.isFinite(tokenUsed) && tokenLimit > 0;
   const remainingTokens = Math.max(0, tokenLimit - tokenUsed);
   const resetAtLabel = user?.usage?.resetAt
     ? new Date(user.usage.resetAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -134,17 +136,14 @@ export const Sidebar = ({ activeChatId }) => {
 
       <aside
         aria-label="Conversation sidebar"
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200 bg-slate-50 transition-transform duration-200 dark:border-slate-800 dark:bg-slate-950 lg:static lg:translate-x-0 ${
+        className={`workspace-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 transition-transform duration-200 dark:border-slate-800 lg:static lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:hidden"
         }`}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3.5">
+        <div className="flex items-center justify-between h-14 px-4">
           <Link to="/" className="flex items-center gap-2.5 font-semibold text-slate-900 dark:text-slate-100">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <span className="text-base tracking-tight">NexusAI</span>
+            <Brand />
           </Link>
           <button
             type="button"
@@ -167,11 +166,11 @@ export const Sidebar = ({ activeChatId }) => {
             <span>New Chat</span>
           </Button>
 
-          <div className="grid grid-cols-2 gap-1.5 pt-1">
+          <div className="grid gap-0.5 pt-1">
             <Link
               to="/compare"
               onClick={() => window.innerWidth < 1024 && setSidebarOpen(false)}
-              className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                 location.pathname === "/compare"
                   ? "bg-slate-200 text-slate-900 dark:bg-slate-800 dark:text-slate-100"
                   : "text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -183,7 +182,7 @@ export const Sidebar = ({ activeChatId }) => {
             <Link
               to="/settings"
               onClick={() => window.innerWidth < 1024 && setSidebarOpen(false)}
-              className={`flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                 location.pathname === "/settings"
                   ? "bg-slate-200 text-slate-900 dark:bg-slate-800 dark:text-slate-100"
                   : "text-slate-600 hover:bg-slate-200/60 dark:text-slate-400 dark:hover:bg-slate-800/60"
@@ -197,6 +196,7 @@ export const Sidebar = ({ activeChatId }) => {
 
         {/* Search */}
         <div className="px-3 pt-3">
+          <h2 className="mb-2 px-1 text-xs font-semibold text-slate-600 dark:text-slate-400">Conversations</h2>
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
@@ -219,7 +219,7 @@ export const Sidebar = ({ activeChatId }) => {
               <Skeleton className="h-8 w-3/4" />
             </div>
           ) : grouped.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            <p className="px-2 py-3 text-xs text-slate-500 dark:text-slate-400">
               {search ? "No matching conversations" : "No conversations yet"}
             </p>
           ) : (
@@ -237,7 +237,7 @@ export const Sidebar = ({ activeChatId }) => {
                       return (
                         <div
                           key={chat._id}
-                          className={`group flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors ${
+                          className={`conversation-row group flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs transition-colors ${
                             isActive
                               ? "bg-slate-200/90 font-medium text-slate-900 dark:bg-slate-800 dark:text-slate-100"
                               : "text-slate-700 hover:bg-slate-200/50 dark:text-slate-300 dark:hover:bg-slate-800/50"
@@ -278,6 +278,7 @@ export const Sidebar = ({ activeChatId }) => {
                             <>
                               <button
                                 type="button"
+                                aria-current={isActive ? "page" : undefined}
                                 onClick={() => handleSelectChat(chat._id)}
                                 className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
                               >
@@ -323,40 +324,45 @@ export const Sidebar = ({ activeChatId }) => {
 
         {/* User Footer */}
         <div className="border-t border-slate-200 p-3 dark:border-slate-800">
-          <div className="mb-2.5 rounded-lg bg-white p-2.5 border border-slate-200/80 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-              <span>{remainingTokens.toLocaleString()} left</span>
-              <span className="font-mono">
-                {tokenUsed.toLocaleString()} / {tokenLimit.toLocaleString()}
-              </span>
+          {hasQuota && (
+            <div className="mb-2.5 px-2 py-2">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <span>{remainingTokens.toLocaleString()} tokens left</span>
+                <span className="font-mono">
+                  {tokenUsed.toLocaleString()} / {tokenLimit.toLocaleString()}
+                </span>
+              </div>
+              {resetAtLabel && (
+                <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                  Resets at {resetAtLabel}
+                </p>
+              )}
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    usagePct >= 90 ? "bg-red-500" : "bg-slate-900 dark:bg-slate-100"
+                  }`}
+                  style={{ width: `${usagePct}%` }}
+                />
+              </div>
             </div>
-            {resetAtLabel && (
-              <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
-                Resets at {resetAtLabel}
-              </p>
-            )}
-            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  usagePct >= 90 ? "bg-red-500" : "bg-slate-900 dark:bg-slate-100"
-                }`}
-                style={{ width: `${usagePct}%` }}
-              />
-            </div>
-          </div>
+          )}
 
           <div className="flex items-center justify-between gap-2">
             <Link
               to="/settings"
               onClick={() => window.innerWidth < 1024 && setSidebarOpen(false)}
-              className="min-w-0 flex-1 rounded-lg px-2 py-1.5 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
+              className="profile-link min-w-0 flex-1"
             >
+              <span className="profile-avatar" aria-hidden="true">{user?.name?.trim().charAt(0).toUpperCase() || "N"}</span>
+              <div className="min-w-0">
               <p className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">
                 {user?.name}
               </p>
               <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                 {user?.email}
               </p>
+              </div>
             </Link>
 
             <div className="flex items-center gap-1">

@@ -28,7 +28,7 @@ const CodeBlock = ({ className = "", children }) => {
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-slate-100 dark:border-slate-800">
+    <div className="code-block my-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-950 text-slate-100 dark:border-slate-800">
       <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-3.5 py-1.5 text-xs text-slate-400">
         <span className="font-mono lowercase">{language}</span>
         <button
@@ -59,7 +59,7 @@ const CodeBlock = ({ className = "", children }) => {
 
 export const MarkdownRenderer = ({ content = "" }) => {
   return (
-    <div className="prose-nexus text-sm leading-7 text-slate-800 dark:text-slate-200 break-words">
+    <div className="prose-nexus text-[15px] leading-7 text-slate-800 dark:text-slate-200 break-words">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeHighlight]}

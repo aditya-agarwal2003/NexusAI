@@ -203,7 +203,7 @@ export const WorkspacePage = () => {
   };
 
   return (
-    <div className="flex h-[var(--app-height,100dvh)] w-full overflow-hidden overscroll-none bg-white dark:bg-slate-950">
+    <div className="workspace-shell flex h-[var(--app-height,100dvh)] w-full overflow-hidden overscroll-none">
       <Sidebar activeChatId={chatId} />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

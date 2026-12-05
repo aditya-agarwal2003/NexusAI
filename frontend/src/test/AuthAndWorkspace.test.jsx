@@ -62,7 +62,7 @@ describe("Authentication persistence & NexusAI Workspace", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Welcome to NexusAI/i)).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /Welcome back, Aditya/i })).toBeInTheDocument();
     });
     expect(screen.getByText(/System Design/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /chat message input/i })).toBeInTheDocument();
