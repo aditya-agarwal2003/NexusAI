@@ -1,2 +1,10 @@
 node_modules
 .env
+.env.*
+!.env.example
+dist
+coverage
+.DS_Store
+*.log
+frontend/node_modules
+frontend/dist

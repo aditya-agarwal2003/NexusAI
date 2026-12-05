@@ -1,67 +1,40 @@
-import dotenv from "dotenv/config"
-import express from "express"
-import connectDB from "./config/database.js";
-import userRouter from "./routes/userRouter.js";
-import messageRouter from "./routes/messageRouter.js";
-import cookieParser from "cookie-parser";
-import chatRouter from "./routes/chatRouter.js";
+import "dotenv/config";
+import connectDB, { disconnectDB } from "./config/database.js";
+import { createApp } from "./app.js";
 
+const PORT = Number(process.env.PORT) || 3000;
 
+let server = null;
 
+const startServer = async () => {
+  try {
+    await connectDB();
+    const app = createApp();
 
+    server = app.listen(PORT, () => {
+      console.log(`GPT-Agent server listening on port ${PORT}`);
+    });
+  } catch (err) {
+    console.error("Failed to start server:", err?.message || err);
+    process.exit(1);
+  }
+};
 
-const app = express();
-
-
-app.use(express.json());
-app.use(cookieParser());
-
-
-
-
-app.use("/user", userRouter);
-app.use("/msg", messageRouter);
-app.use("/chat",chatRouter)
-
-
-// https://strikes.in/chat/getRecentChat
-// https://strikes.in/chat/321
-// https://strikes.in/user/login
-// https://strikes.in/user/logout
-// https://strikes.in/user/signup
-// https://strikes.in/user/profile
-
-
-// https://strikes.in/msg/read
-// https://strikes.in/msg/delete
-// https://strikes.in/msg/edit
-
-
-
-// login,signup,logout,profile: user related
-
-// chat api:
-
-// message banege api
-
-
-
-const startServer = async ()=>{
-    try{
-        
-        await connectDB();
-
-       app.listen(process.env.PORT,()=>{
-        console.log(`Server has started listenting at port 3000 ${process.env.PORT}`);
-       })
+const shutdown = async (signal) => {
+  console.log(`Received ${signal}. Shutting down gracefully...`);
+  try {
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
     }
-    catch(err){
-        console.log(err);
-    }
-}
+    await disconnectDB();
+    process.exit(0);
+  } catch (err) {
+    console.error("Error during shutdown:", err?.message || err);
+    process.exit(1);
+  }
+};
 
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
 
 startServer();
-
-
-// server start, server listen

@@ -1,0 +1,159 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+
+export class ApiError extends Error {
+  constructor(message, status, code = "API_ERROR", details = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function request(path, options = {}) {
+  const url = `${API_BASE}${path}`;
+  const headers = {
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...options.headers,
+  };
+
+  const res = await fetch(url, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
+
+  const contentType = res.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
+  const data = isJson ? await res.json().catch(() => ({})) : {};
+
+  if (!res.ok) {
+    throw new ApiError(
+      data?.message || data?.messages || `Request failed (${res.status})`,
+      res.status,
+      data?.code || "API_ERROR",
+      data?.details || null
+    );
+  }
+
+  return data;
+}
+
+export const api = {
+  // Health
+  health: () => request("/health"),
+
+  // Auth & User
+  signup: (payload) => request("/user/signup", { method: "POST", body: JSON.stringify(payload) }),
+  login: (payload) => request("/user/login", { method: "POST", body: JSON.stringify(payload) }),
+  logout: () => request("/user/logout", { method: "POST" }),
+  getProfile: () => request("/user/profile"),
+  deleteAccount: () => request("/user/delete", { method: "DELETE" }),
+
+  // Models
+  getModels: (refresh = false) => request(`/models${refresh ? "?refresh=true" : ""}`),
+
+  // Chats
+  getRecentChats: ({ page = 1, limit = 30, q = "" } = {}) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (q.trim()) params.set("q", q.trim());
+    return request(`/chat/getRecentChat?${params.toString()}`);
+  },
+  getSingleChat: (chatId) => request(`/chat/${chatId}`),
+  createChat: (payload) => request("/chat/createChat", { method: "POST", body: JSON.stringify(payload) }),
+  renameChat: (chatId, topic) =>
+    request(`/chat/${chatId}`, { method: "PATCH", body: JSON.stringify({ topic }) }),
+  deleteChat: (chatId) => request(`/chat/${chatId}`, { method: "DELETE" }),
+  getChatMemory: (chatId) => request(`/chat/${chatId}/memory`),
+
+  // Messages
+  getMessages: (chatId) => request(`/msg/${chatId}`),
+  sendMessage: ({ chatId, content, model, clientRequestId }) => {
+    const path = chatId ? `/msg/${chatId}` : "/msg";
+    return request(path, {
+      method: "POST",
+      body: JSON.stringify({ content, model, clientRequestId }),
+    });
+  },
+  regenerateMessage: (chatId, { model } = {}) =>
+    request(`/msg/${chatId}/regenerate`, {
+      method: "POST",
+      body: JSON.stringify({ model }),
+    }),
+
+  /**
+   * Streams assistant response over SSE using fetch + ReadableStream.
+   */
+  async streamMessage({ chatId, content, model, clientRequestId, signal, onEvent }) {
+    const path = chatId ? `/msg/${chatId}/stream` : "/msg/stream";
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      signal,
+      body: JSON.stringify({ content, model, clientRequestId }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new ApiError(
+        data?.message || `Streaming request failed (${res.status})`,
+        res.status,
+        data?.code || "STREAM_ERROR"
+      );
+    }
+
+    if (!res.body) {
+      throw new ApiError("Streaming response body is unavailable", 500, "STREAM_ERROR");
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+    let currentEvent = "message";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        if (line === "") {
+          currentEvent = "message";
+          continue;
+        }
+        if (line.startsWith("event:")) {
+          currentEvent = line.slice(6).trim();
+          continue;
+        }
+        if (line.startsWith("data:")) {
+          const jsonStr = line.slice(5).trim();
+          if (!jsonStr) continue;
+          try {
+            const parsed = JSON.parse(jsonStr);
+            onEvent?.(currentEvent, parsed);
+          } catch {
+            // Ignore malformed JSON chunk
+          }
+        }
+      }
+    }
+  },
+
+  // Model Comparison
+  runComparison: (payload) =>
+    request("/compare", { method: "POST", body: JSON.stringify(payload) }),
+  getComparisonHistory: ({ page = 1, limit = 10 } = {}) =>
+    request(`/compare/history?page=${page}&limit=${limit}`),
+  voteComparison: (comparisonId, preferredSide) =>
+    request(`/compare/${comparisonId}/vote`, {
+      method: "PATCH",
+      body: JSON.stringify({ preferredSide }),
+    }),
+  deleteComparison: (comparisonId) =>
+    request(`/compare/${comparisonId}`, { method: "DELETE" }),
+};

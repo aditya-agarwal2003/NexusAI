@@ -24,6 +24,22 @@ const messageSchema = new mongoose.Schema({
     required: true
   },
 
+  model: {
+    type: String,
+    default: null
+  },
+
+  status: {
+    type: String,
+    enum: ["completed", "aborted", "error"],
+    default: "completed"
+  },
+
+  clientRequestId: {
+    type: String,
+    default: null
+  },
+
   tokens: {
     type: Number,
     default: 0
@@ -49,6 +65,7 @@ const messageSchema = new mongoose.Schema({
 
 messageSchema.index({ chatId: 1, createdAt: 1 });
 messageSchema.index({ userId: 1, createdAt: -1 });
+messageSchema.index({ chatId: 1, clientRequestId: 1 }, { sparse: true });
 
 const Message = mongoose.model("Message", messageSchema);
 

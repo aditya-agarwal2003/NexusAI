@@ -32,6 +32,15 @@ const chatSchema = new mongoose.Schema({
     default: 0
   },
 
+  isSummarizing: {
+    type: Boolean,
+    default: false
+  },
+
+  summaryError: {
+    type: String,
+    default: ""
+  },
 
   messageCount: {
     type: Number,

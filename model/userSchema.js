@@ -1,5 +1,17 @@
 import mongoose from "mongoose";
 // validate: rohit@gmail
+export const getDefaultTokenLimit = () => {
+  const envLimit = Number(process.env.DAILY_TOKEN_LIMIT || process.env.TOKEN_LIMIT);
+  if (Number.isFinite(envLimit) && envLimit > 0) return envLimit;
+  return process.env.NODE_ENV === "development" ? 100000 : 10000;
+};
+
+export const getQuotaWindowMs = () => {
+  const hours = Number(process.env.QUOTA_RESET_HOURS);
+  if (Number.isFinite(hours) && hours > 0) return hours * 60 * 60 * 1000;
+  return 24 * 60 * 60 * 1000;
+};
+
 const userSchema = new mongoose.Schema({
   name: {
     type: String,
@@ -30,12 +42,12 @@ const userSchema = new mongoose.Schema({
 
     tokenLimit: {
       type: Number,
-      default: 10000
+      default: () => getDefaultTokenLimit()
     },
 
     resetAt: {
       type: Date,
-      default: () => new Date(Date.now() + 5 * 60 * 60 * 1000)
+      default: () => new Date(Date.now() + getQuotaWindowMs())
     },
 
     totalTokenUsed: {
