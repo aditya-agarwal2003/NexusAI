@@ -16,6 +16,7 @@ import { api } from "../lib/api";
 import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 import { Sidebar } from "../components/Sidebar";
+import AccountSecurity from "../components/AccountSecurity";
 import { Button } from "../components/ui/Button";
 import { Dialog } from "../components/ui/Dialog";
 
@@ -108,6 +109,8 @@ export const SettingsPage = () => {
               </div>
             </section>
 
+            <AccountSecurity />
+
             {/* Token Usage Dashboard */}
             <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900/40">
               <div className="mb-4 flex items-center justify-between">
@@ -146,7 +149,7 @@ export const SettingsPage = () => {
 
               <div className="mt-4">
                 <div className="mb-1 flex justify-between text-xs text-slate-500">
-                  <span>Current 5-hour quota window</span>
+                  <span>Current quota window</span>
                   <span>{usagePct}%</span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">

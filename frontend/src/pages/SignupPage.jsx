@@ -6,6 +6,7 @@ import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import GoogleAuthButton from "../components/GoogleAuthButton";
 
 export const SignupPage = () => {
   const navigate = useNavigate();
@@ -87,6 +88,12 @@ export const SignupPage = () => {
             {error}
           </div>
         )}
+
+        <GoogleAuthButton
+          mode="signup"
+          onError={setError}
+          disabled={loading}
+        />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-3 gap-3">

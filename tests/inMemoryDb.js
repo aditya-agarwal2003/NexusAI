@@ -67,6 +67,17 @@ function matchesFilter(doc, filter = {}) {
 
     const docVal = getByPath(doc, key);
     if (cond && typeof cond === "object" && !(cond instanceof Date) && !(cond instanceof mongoose.Types.ObjectId) && !(cond instanceof RegExp)) {
+      if ("$exists" in cond) {
+        if ((docVal !== undefined) !== Boolean(cond.$exists)) {
+          return false;
+        }
+      }
+      if ("$gt" in cond) {
+        if (!(docVal > cond.$gt)) return false;
+      }
+      if ("$lt" in cond) {
+        if (!(docVal < cond.$lt)) return false;
+      }
       if ("$lte" in cond) {
         if (!(new Date(docVal) <= new Date(cond.$lte))) return false;
       }

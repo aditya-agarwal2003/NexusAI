@@ -1,4 +1,5 @@
 import React from "react";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -22,7 +23,9 @@ describe("Authentication persistence & NexusAI Workspace", () => {
     render(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/"]}>
-          <AppRoutes />
+          <GoogleOAuthProvider clientId="test-client-id">
+            <AppRoutes />
+          </GoogleOAuthProvider>
         </MemoryRouter>
       </QueryClientProvider>
     );
@@ -51,7 +54,9 @@ describe("Authentication persistence & NexusAI Workspace", () => {
     render(
       <QueryClientProvider client={qc}>
         <MemoryRouter initialEntries={["/"]}>
-          <AppRoutes />
+          <GoogleOAuthProvider clientId="test-client-id">
+            <AppRoutes />
+          </GoogleOAuthProvider>
         </MemoryRouter>
       </QueryClientProvider>
     );

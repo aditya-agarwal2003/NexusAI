@@ -46,6 +46,30 @@ export const api = {
   // Auth & User
   signup: (payload) => request("/user/signup", { method: "POST", body: JSON.stringify(payload) }),
   login: (payload) => request("/user/login", { method: "POST", body: JSON.stringify(payload) }),
+  googleLogin: (credential) =>
+    request("/user/google", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    }),
+
+  createAuthChallenge: (purpose) =>
+    request("/user/auth-challenge", {
+      method: "POST",
+      body: JSON.stringify({ purpose }),
+    }),
+
+  linkGoogle: ({ credential, password }) =>
+    request("/user/link-google", {
+      method: "POST",
+      body: JSON.stringify({ credential, password }),
+    }),
+
+  setPassword: ({ credential, password }) =>
+    request("/user/set-password", {
+      method: "POST",
+      body: JSON.stringify({ credential, password }),
+    }),
+
   logout: () => request("/user/logout", { method: "POST" }),
   getProfile: () => request("/user/profile"),
   deleteAccount: () => request("/user/delete", { method: "DELETE" }),

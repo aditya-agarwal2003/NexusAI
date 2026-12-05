@@ -43,3 +43,14 @@ export const loginSchema = z.object({
             .regex(/[~?@.,<>,{}:'!^#()&-+]/,"Your password should have atleast one special character")
 })
 
+
+
+export const linkGoogleSchema = z.object({
+    credential: z.string().min(1).max(10000),
+    password: z.string().min(8).max(30)
+}).strict();
+
+export const setPasswordSchema = z.object({
+    credential: z.string().min(1).max(10000),
+    password: signupSchema.shape.password
+}).strict();
