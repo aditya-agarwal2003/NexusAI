@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://YOUR_BACKEND_HOST.onrender.com/$1"
+      "destination": "https://nexusai-nivo.onrender.com/$1"
     },
     {
       "source": "/(.*)",
