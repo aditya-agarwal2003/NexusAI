@@ -29,7 +29,7 @@ export const ChatInput = ({
   };
 
   return (
-    <div className="border-t border-slate-200/80 bg-white/80 px-4 py-3 backdrop-blur-xs dark:border-slate-800/80 dark:bg-slate-950/80">
+    <div className="shrink-0 border-t border-slate-200/80 bg-white/95 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:px-4 sm:pt-3 dark:border-slate-800/80 dark:bg-slate-950/95">
       <div className="mx-auto max-w-3xl">
         <div className="flex items-end gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs focus-within:ring-2 focus-within:ring-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:focus-within:ring-slate-600">
           <textarea

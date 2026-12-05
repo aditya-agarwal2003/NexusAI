@@ -203,10 +203,10 @@ export const WorkspacePage = () => {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-white dark:bg-slate-950">
+    <div className="flex h-screen h-dvh w-full overflow-hidden bg-white dark:bg-slate-950">
       <Sidebar activeChatId={chatId} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Top Header */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 px-4 dark:border-slate-800/80">
           <div className="flex min-w-0 items-center gap-2.5">
