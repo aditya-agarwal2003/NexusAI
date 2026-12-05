@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -43,6 +43,17 @@ export const Sidebar = ({ activeChatId }) => {
   const [editingChatId, setEditingChatId] = useState(null);
   const [editingTopic, setEditingTopic] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [sidebarOpen, setSidebarOpen]);
 
   const { data, isLoading } = useQuery({
     queryKey: ["chats", search],
@@ -337,6 +348,7 @@ export const Sidebar = ({ activeChatId }) => {
           <div className="flex items-center justify-between gap-2">
             <Link
               to="/settings"
+              onClick={() => window.innerWidth < 1024 && setSidebarOpen(false)}
               className="min-w-0 flex-1 rounded-lg px-2 py-1.5 hover:bg-slate-200/60 dark:hover:bg-slate-800/60"
             >
               <p className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">

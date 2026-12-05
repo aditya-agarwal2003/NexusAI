@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "./store/useAuthStore";
+import { useUIStore } from "./store/useUIStore";
 import { LoginPage } from "./pages/LoginPage";
 import { SignupPage } from "./pages/SignupPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
@@ -51,6 +52,31 @@ export const AppRoutes = () => {
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
+
+  useEffect(() => {
+    const syncAppHeight = () => {
+      const h = window.visualViewport?.height || window.innerHeight;
+      document.documentElement.style.setProperty("--app-height", `${Math.round(h)}px`);
+    };
+    syncAppHeight();
+    window.addEventListener("resize", syncAppHeight);
+    window.visualViewport?.addEventListener("resize", syncAppHeight);
+    window.visualViewport?.addEventListener("scroll", syncAppHeight);
+    const syncSidebarBreakpoint = () => {
+      const isDesktop = window.innerWidth >= 1024;
+      useUIStore.getState().setSidebarOpen(isDesktop);
+    };
+    syncSidebarBreakpoint();
+    const mql = window.matchMedia?.("(min-width: 1024px)");
+    mql?.addEventListener?.("change", syncSidebarBreakpoint);
+
+    return () => {
+      window.removeEventListener("resize", syncAppHeight);
+      window.visualViewport?.removeEventListener("resize", syncAppHeight);
+      window.visualViewport?.removeEventListener("scroll", syncAppHeight);
+      mql?.removeEventListener?.("change", syncSidebarBreakpoint);
+    };
+  }, []);
 
   return (
     <Routes>
