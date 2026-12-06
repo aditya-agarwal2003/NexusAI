@@ -1,3 +1,7 @@
+import {
+  getSearchPreferences,
+  saveSearchPreferences,
+} from "../lib/searchPreferences";
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,29 +37,64 @@ export const WorkspacePage = () => {
   const addToast = useUIStore((s) => s.addToast);
 
   const [input, setInput] = useState("");
-  const [searchMode, setSearchMode] = useState("auto");
-  const [searchConsent, setSearchConsent] = useState(false);
+  const userId = user?.id || user?._id || null;
+
+  const [searchPreferences, setSearchPreferences] = useState(() => ({
+    ownerId: userId,
+    ...getSearchPreferences(userId),
+  }));
+
+  const searchMode = searchPreferences.ownerId === userId
+    ? searchPreferences.mode
+    : "off";
+
+  const searchConsent = Boolean(
+    userId &&
+    searchPreferences.ownerId === userId &&
+    searchPreferences.consent
+  );
+
   const [searchStatus, setSearchStatus] = useState("");
 
+  useEffect(() => {
+    setSearchPreferences({
+      ownerId: userId,
+      ...getSearchPreferences(userId),
+    });
+  }, [userId]);
+
   const handleSearchMode = (mode) => {
-    if (mode === "off") {
-      setSearchMode("off");
-      setSearchConsent(false);
+    if (!userId || !["auto", "always", "off"].includes(mode)) {
       return;
     }
 
-    if (!searchConsent) {
+    if (mode !== "off" && !searchConsent) {
       const accepted = window.confirm(
-        "Enable web search? Eligible questions may be sent to an external search provider. Avoid sharing sensitive or personal information. You can disable search at any time."
+        "Enable web search? Eligible questions and relevant enabled location information may be shared with an external search provider. Avoid sharing sensitive information. You can disable search at any time."
       );
 
       if (!accepted) return;
-
-      setSearchConsent(true);
     }
 
-    setSearchMode(mode);
+    const nextPreferences = {
+      mode,
+      consent: mode !== "off",
+    };
+
+    setSearchPreferences({
+      ownerId: userId,
+      ...nextPreferences,
+    });
+
+    if (!saveSearchPreferences(userId, nextPreferences)) {
+      addToast({
+        title: "Search preference not saved",
+        description: "Your browser could not save the preference.",
+        variant: "error",
+      });
+    }
   };
+
   const [messages, setMessages] = useState([]);
   const [streamingContent, setStreamingContent] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);

@@ -1,3 +1,5 @@
+import { getClientRuntimeContext } from "./runtimeContext";
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
 
 export class ApiError extends Error {
@@ -40,6 +42,16 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  reverseGeocode: ({ latitude, longitude }) =>
+    request("/user/location/reverse", {
+      method: "POST",
+      body: JSON.stringify({
+        latitude,
+        longitude,
+        consent: true,
+      }),
+    }),
+
   // Health
   health: () => request("/health"),
 
@@ -96,13 +108,25 @@ export const api = {
     const path = chatId ? `/msg/${chatId}` : "/msg";
     return request(path, {
       method: "POST",
-      body: JSON.stringify({ content, model, clientRequestId, searchMode, searchConsent }),
+      body: JSON.stringify({
+        content,
+        model,
+        clientRequestId,
+        searchMode,
+        searchConsent,
+        runtimeContext: getClientRuntimeContext(),
+      }),
     });
   },
   regenerateMessage: (chatId, { model, searchMode = "auto", searchConsent = false } = {}) =>
     request(`/msg/${chatId}/regenerate`, {
       method: "POST",
-      body: JSON.stringify({ model, searchMode, searchConsent }),
+      body: JSON.stringify({
+      model,
+      searchMode,
+      searchConsent,
+      runtimeContext: getClientRuntimeContext(),
+    }),
     }),
 
   /**
@@ -115,7 +139,14 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       signal,
-      body: JSON.stringify({ content, model, clientRequestId, searchMode, searchConsent }),
+      body: JSON.stringify({
+        content,
+        model,
+        clientRequestId,
+        searchMode,
+        searchConsent,
+        runtimeContext: getClientRuntimeContext(),
+      }),
     });
 
     if (!res.ok) {

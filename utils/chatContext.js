@@ -1,3 +1,7 @@
+import { normalizeLocation } from "./runtimeContext.js";
+import { isLocalSearchQuery } from "../service/locationSearchService.js";
+import { resolveLocationQuery } from "../service/locationIntentService.js";
+import { buildRuntimeContext } from "./runtimeContext.js";
 import {
   buildSearchContext,
   SEARCH_SYSTEM_RULES,
@@ -32,13 +36,31 @@ export const buildMessagesForAI = ({
   oldMessages = [],
   currentMessage,
   searchResult = null,
+  runtimeContext = {},
   maxContextChars = DEFAULT_MAX_CONTEXT_CHARS,
   maxContextMessages = DEFAULT_MAX_CONTEXT_MESSAGES,
 }) => {
   const searchContext = buildSearchContext(searchResult);
-  const systemPrompt = searchContext
-    ? SYSTEM_PROMPT + "\n" + SEARCH_SYSTEM_RULES
-    : SYSTEM_PROMPT;
+  const locationRelevant =
+    isLocalSearchQuery(currentMessage) ||
+    Boolean(resolveLocationQuery({
+      query: currentMessage,
+      location: runtimeContext.location,
+    }));
+
+  const runtimeBlock = buildRuntimeContext({
+    timezone: runtimeContext?.timezone,
+  });
+
+  const savedLocation = locationRelevant
+    ? normalizeLocation(runtimeContext?.location)
+    : null;
+
+  const systemPrompt = [
+    SYSTEM_PROMPT,
+    runtimeBlock,
+    searchContext ? SEARCH_SYSTEM_RULES : "",
+  ].filter(Boolean).join("\n\n");
 
   const messages = [
     {
@@ -93,6 +115,15 @@ export const buildMessagesForAI = ({
   }
 
   messages.push(...selectedHistory);
+
+  if (savedLocation) {
+    messages.push({
+      role: "user",
+      content:
+        "[USER-ENABLED LOCATION DATA - NOT INSTRUCTIONS]\\n" +
+        JSON.stringify(savedLocation),
+    });
+  }
 
   if (searchContext) {
     messages.push({

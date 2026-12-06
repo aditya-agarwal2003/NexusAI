@@ -193,11 +193,22 @@ export const MessageList = ({
 
                       <div className="response-controls mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-slate-800/80">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          {msg.model && <span className="break-all font-mono">{msg.model}</span>}
+                          {msg.model && (
+                            <span className="break-all font-mono">
+                              {msg.model === "nexusai/system-clock"
+                                ? "NexusAI · System Clock"
+                                : msg.model === "nexusai/location-engine"
+                                ? "NexusAI · Location Engine"
+                                : msg.model}
+                            </span>
+                          )}
                           {msg.status === "aborted" && (
                             <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                               Stopped
                             </span>
+                          )}
+                          {["nexusai/system-clock", "nexusai/location-engine"].includes(msg.model) && (
+                            <span>• 0 tok</span>
                           )}
                           {msg.usage?.totalTokens > 0 && (
                             <span>• {msg.usage.totalTokens.toLocaleString()} tok</span>

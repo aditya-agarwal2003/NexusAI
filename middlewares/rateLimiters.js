@@ -38,3 +38,20 @@ export const apiLimiter = rateLimit({
     code: "RATE_LIMIT_API",
   },
 });
+
+
+export const locationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: isTestEnv,
+  keyGenerator: (req) =>
+    req.user?._id
+      ? `user:${req.user._id}`
+      : ipKeyGenerator(req.ip),
+  message: {
+    message: "Location refresh limit reached. Please try again later.",
+    code: "RATE_LIMIT_LOCATION",
+  },
+});

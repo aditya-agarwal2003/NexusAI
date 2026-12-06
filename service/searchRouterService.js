@@ -1,3 +1,5 @@
+import { isLocalSearchQuery } from "./locationSearchService.js";
+
 const VALID_MODES = new Set(["auto", "always", "off"]);
 
 const PRIVATE_PATTERNS = [
@@ -67,6 +69,13 @@ export const decideWebSearch = ({
 
   if (mode === "always") {
     return { shouldSearch: true, reason: "manual_search" };
+  }
+
+  if (isLocalSearchQuery(text)) {
+    return {
+      shouldSearch: true,
+      reason: "local_information",
+    };
   }
 
   if (SEARCH_PATTERNS.some((pattern) => pattern.test(text))) {

@@ -1,3 +1,5 @@
+import { resolveLocationQuery } from "../service/locationIntentService.js";
+import { resolveDateTimeQuery } from "../service/dateTimeService.js";
 import { searchWeb } from "../service/webSearchService.js";
 import { getSearchSources, buildSearchContext } from "../service/searchContextService.js";
 import mongoose from "mongoose";
@@ -192,11 +194,23 @@ export const sendMessage = async (req, res, next) => {
       .sort({ createdAt: 1 })
       .skip(chat.summarizedTillMessageNumber || 0);
 
-    const searchResult = await searchWeb({
+    const directDateTime = resolveDateTimeQuery({
       query: trimmedContent,
+      timezone: req.body?.runtimeContext?.timezone,
+    }) || resolveLocationQuery({
+      query: trimmedContent,
+      location: req.body?.runtimeContext?.location,
+    });
+
+    const searchResult = directDateTime
+      ? { status: "skipped", reason: "local_runtime_context", sources: [] }
+      : await searchWeb({
+      query: trimmedContent,
+      oldMessages: oldMessages,
       mode: searchMode,
       consent: searchConsent === true,
       userId: req.user._id,
+      location: req.body?.runtimeContext?.location,
     });
 
     const sources = getSearchSources(searchResult);
@@ -224,6 +238,10 @@ export const sendMessage = async (req, res, next) => {
       oldMessages,
       currentMessage: trimmedContent,
       searchResult,
+      runtimeContext: {
+        timezone: req.body?.runtimeContext?.timezone,
+        location: req.body?.runtimeContext?.location,
+      },
     });
 
     if (!["completed", "skipped"].includes(searchResult.status)) {
@@ -231,7 +249,19 @@ export const sendMessage = async (req, res, next) => {
         "\nLive search was unsuccessful. Disclose this limitation and do not invent citations.";
     }
 
-    const { aiReply, respondingModel, usage } = await generateAIResponse({
+    const { aiReply, respondingModel, usage } = directDateTime
+      ? {
+          aiReply: directDateTime.answer,
+          respondingModel: ["time", "date", "day"].includes(directDateTime.type)
+            ? "nexusai/system-clock"
+            : "nexusai/location-engine",
+          usage: {
+            promptTokens: 0,
+            completionTokens: 0,
+            totalTokens: 0,
+          },
+        }
+      : await generateAIResponse({
       model: chat.model,
       messages: messagesForAI,
     });
@@ -406,11 +436,23 @@ export const streamMessage = async (req, res, next) => {
 
 
 
-    const searchResult = await searchWeb({
+    const directDateTime = resolveDateTimeQuery({
       query: trimmedContent,
+      timezone: req.body?.runtimeContext?.timezone,
+    }) || resolveLocationQuery({
+      query: trimmedContent,
+      location: req.body?.runtimeContext?.location,
+    });
+
+    const searchResult = directDateTime
+      ? { status: "skipped", reason: "local_runtime_context", sources: [] }
+      : await searchWeb({
+      query: trimmedContent,
+      oldMessages: oldMessages,
       mode: searchMode,
       consent: searchConsent === true,
       userId: req.user._id,
+      location: req.body?.runtimeContext?.location,
       signal: abortController.signal,
       onStatus: (status) => {
         writeSSE(res, "search", {
@@ -457,6 +499,10 @@ export const streamMessage = async (req, res, next) => {
       oldMessages,
       currentMessage: trimmedContent,
       searchResult,
+      runtimeContext: {
+        timezone: req.body?.runtimeContext?.timezone,
+        location: req.body?.runtimeContext?.location,
+      },
     });
 
     if (!["completed", "skipped"].includes(searchResult.status)) {
@@ -464,7 +510,25 @@ export const streamMessage = async (req, res, next) => {
         "\nWeb search did not complete successfully. Clearly disclose that live information could not be retrieved. Do not invent citations.";
     }
 
-    const { aiReply, respondingModel, usage } = await streamAIResponse({
+    if (directDateTime) {
+      writeSSE(res, "delta", {
+        content: directDateTime.answer,
+      });
+    }
+
+    const { aiReply, respondingModel, usage } = directDateTime
+      ? {
+          aiReply: directDateTime.answer,
+          respondingModel: ["time", "date", "day"].includes(directDateTime.type)
+            ? "nexusai/system-clock"
+            : "nexusai/location-engine",
+          usage: {
+            promptTokens: 0,
+            completionTokens: 0,
+            totalTokens: 0,
+          },
+        }
+      : await streamAIResponse({
       model: chat.model,
       messages: messagesForAI,
       signal: abortController.signal,
@@ -659,11 +723,23 @@ export const regenerateMessage = async (req, res, next) => {
       .slice(chat.summarizedTillMessageNumber || 0)
       .filter((m) => String(m._id) !== String(lastUserMsg._id));
 
-    const searchResult = await searchWeb({
+    const directDateTime = resolveDateTimeQuery({
       query: lastUserMsg.content,
+      timezone: req.body?.runtimeContext?.timezone,
+    }) || resolveLocationQuery({
+      query: lastUserMsg.content,
+      location: req.body?.runtimeContext?.location,
+    });
+
+    const searchResult = directDateTime
+      ? { status: "skipped", reason: "local_runtime_context", sources: [] }
+      : await searchWeb({
+      query: lastUserMsg.content,
+      oldMessages: historyBeforePrompt,
       mode: searchMode,
       consent: searchConsent === true,
       userId: req.user._id,
+      location: req.body?.runtimeContext?.location,
     });
 
     const sources = getSearchSources(searchResult);
@@ -690,6 +766,10 @@ export const regenerateMessage = async (req, res, next) => {
       oldMessages: historyBeforePrompt,
       currentMessage: lastUserMsg.content,
       searchResult,
+      runtimeContext: {
+        timezone: req.body?.runtimeContext?.timezone,
+        location: req.body?.runtimeContext?.location,
+      },
     });
 
     if (!["completed", "skipped"].includes(searchResult.status)) {
@@ -697,7 +777,19 @@ export const regenerateMessage = async (req, res, next) => {
         "\nLive search was unsuccessful. Disclose this limitation and do not invent citations.";
     }
 
-    const { aiReply, respondingModel, usage } = await generateAIResponse({
+    const { aiReply, respondingModel, usage } = directDateTime
+      ? {
+          aiReply: directDateTime.answer,
+          respondingModel: ["time", "date", "day"].includes(directDateTime.type)
+            ? "nexusai/system-clock"
+            : "nexusai/location-engine",
+          usage: {
+            promptTokens: 0,
+            completionTokens: 0,
+            totalTokens: 0,
+          },
+        }
+      : await generateAIResponse({
       model: chat.model,
       messages: messagesForAI,
     });

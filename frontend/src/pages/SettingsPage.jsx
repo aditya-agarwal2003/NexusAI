@@ -16,6 +16,7 @@ import { useAuthStore } from "../store/useAuthStore";
 import { useUIStore } from "../store/useUIStore";
 import { Sidebar } from "../components/Sidebar";
 import AccountSecurity from "../components/AccountSecurity";
+import LocationSettings from "../components/LocationSettings";
 import { Button } from "../components/ui/Button";
 import { Dialog } from "../components/ui/Dialog";
 
@@ -110,6 +111,13 @@ export const SettingsPage = () => {
             </section>
 
             <AccountSecurity />
+
+            {(user?.id || user?._id) && (
+              <LocationSettings
+                key={user.id || user._id}
+                userId={user.id || user._id}
+              />
+            )}
 
             {/* Token Usage Dashboard */}
             <section className="settings-section">

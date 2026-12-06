@@ -1,3 +1,9 @@
+import { extractFollowUpContext } from "./followUpSearchService.js";
+import { planFollowUpSearch } from "./searchPlannerService.js";
+import {
+  buildLocationAwareQuery,
+  isLocalSearchQuery,
+} from "./locationSearchService.js";
 import { decideWebSearch } from "./searchRouterService.js";
 import { classifySearchIntent } from "./searchIntentService.js";
 import { reserveSearchQuota } from "../utils/searchQuota.js";
@@ -69,6 +75,8 @@ export const searchWeb = async ({
   mode = "auto",
   consent = false,
   userId,
+  location = null,
+  oldMessages = [],
   signal,
   onStatus,
 } = {}) => {
@@ -102,7 +110,25 @@ export const searchWeb = async ({
       return { status: "aborted", sources: [] };
     }
 
-    if (decision.reason === "classification_required") {
+    let effectiveQuery = query.trim();
+
+    const followUpContext = extractFollowUpContext({
+      query,
+      oldMessages,
+    }).filter(message =>
+      decideWebSearch({
+        query: message.content,
+        mode: "always",
+        consent,
+      }).shouldSearch
+    );
+
+    const needsPlanner = followUpContext.length > 0;
+
+    if (
+      needsPlanner ||
+      decision.reason === "classification_required"
+    ) {
       const reservation = await reserveUserQuota(
         userId,
         CLASSIFIER_TOKEN_RESERVE
@@ -120,15 +146,40 @@ export const searchWeb = async ({
       let shouldSearch = false;
 
       try {
-        shouldSearch = await classifySearchIntent({
-          query: query.trim(),
-          signal,
-          onUsage: (usage) => {
-            classifierTokens += Math.max(
-              0, Number(usage?.totalTokens) || 0
-            );
-          },
-        });
+        const onUsage = (usage) => {
+          classifierTokens += Math.max(
+            0, Number(usage?.totalTokens) || 0
+          );
+        };
+
+        if (needsPlanner) {
+          const plan = await planFollowUpSearch({
+            query: effectiveQuery,
+            context: followUpContext,
+            signal,
+            onUsage,
+          });
+
+          if (plan.shouldSearch && plan.query) {
+            const validated = decideWebSearch({
+              query: plan.query,
+              mode: "always",
+              consent,
+            });
+
+            shouldSearch = validated.shouldSearch;
+
+            if (shouldSearch) {
+              effectiveQuery = plan.query;
+            }
+          }
+        } else {
+          shouldSearch = await classifySearchIntent({
+            query: effectiveQuery,
+            signal,
+            onUsage,
+          });
+        }
       } finally {
         await reconcileUserTokenUsage(
           userId,
@@ -171,8 +222,16 @@ export const searchWeb = async ({
 
     onStatus?.("searching");
 
+    const enrichedQuery =
+      consent === true && isLocalSearchQuery(effectiveQuery)
+        ? buildLocationAwareQuery({
+            query: effectiveQuery,
+            location,
+          })
+        : effectiveQuery;
+
     const results = await searchProvider({
-      query: query.trim(),
+      query: enrichedQuery,
       maxResults: MAX_RESULTS,
       signal: combinedSignal,
     });
