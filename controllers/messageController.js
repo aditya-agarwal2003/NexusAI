@@ -1,5 +1,4 @@
 import { searchWeb } from "../service/webSearchService.js";
-import { decideWebSearch } from "../service/searchRouterService.js";
 import { getSearchSources, buildSearchContext } from "../service/searchContextService.js";
 import mongoose from "mongoose";
 import Chat from "../model/chatSchema.js";
@@ -405,18 +404,7 @@ export const streamMessage = async (req, res, next) => {
 
     writeSSE(res, "userMessage", { userMessage });
 
-    const searchDecision = decideWebSearch({
-      query: trimmedContent,
-      mode: searchMode,
-      consent: searchConsent === true,
-    });
 
-    if (searchDecision.shouldSearch) {
-      writeSSE(res, "search", {
-        status: "searching",
-        sources: [],
-      });
-    }
 
     const searchResult = await searchWeb({
       query: trimmedContent,
@@ -424,6 +412,12 @@ export const streamMessage = async (req, res, next) => {
       consent: searchConsent === true,
       userId: req.user._id,
       signal: abortController.signal,
+      onStatus: (status) => {
+        writeSSE(res, "search", {
+          status,
+          sources: [],
+        });
+      },
     });
 
     if (abortController.signal.aborted) {

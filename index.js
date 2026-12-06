@@ -1,3 +1,5 @@
+import { setSearchProvider } from "./service/webSearchService.js";
+import { tavilySearchProvider } from "./service/tavilySearchProvider.js";
 import "dotenv/config";
 import connectDB, { disconnectDB } from "./config/database.js";
 import { createApp } from "./app.js";
@@ -9,10 +11,18 @@ let server = null;
 const startServer = async () => {
   try {
     await connectDB();
+
+    if (process.env.TAVILY_API_KEY?.trim()) {
+      setSearchProvider(tavilySearchProvider);
+      console.log("Web Search: Tavily configured");
+    } else {
+      console.log("Web Search: Disabled (missing API key)");
+    }
+
     const app = createApp();
 
     server = app.listen(PORT, () => {
-      console.log(`GPT-Agent server listening on port ${PORT}`);
+      console.log(`NexusAI server listening on port ${PORT}`);
     });
   } catch (err) {
     console.error("Failed to start server:", err?.message || err);

@@ -1,3 +1,4 @@
+import { isSearchConfigured } from "./service/webSearchService.js";
 import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -64,6 +65,9 @@ export const createApp = () => {
       uptime: Math.round(process.uptime()),
       timestamp: new Date().toISOString(),
       dbState,
+      webSearch: isSearchConfigured()
+        ? "configured"
+        : "unconfigured",
       aiMode: isMockAIMode() ? "mock" : hasOpenRouterKey() ? "openrouter" : "unconfigured",
     });
   });
