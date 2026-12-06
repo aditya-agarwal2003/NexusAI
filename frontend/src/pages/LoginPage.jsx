@@ -61,6 +61,12 @@ export const LoginPage = () => {
         </div>
       )}
 
+      <GoogleAuthButton
+        mode="signin"
+        onError={setError}
+        disabled={loading}
+      />
+
       <form onSubmit={handleSubmit} className="auth-fields">
         <div>
           <label
@@ -114,12 +120,6 @@ export const LoginPage = () => {
           <ArrowRight size={16} aria-hidden="true" />
         </Button>
       </form>
-
-      <GoogleAuthButton
-        mode="signin"
-        onError={setError}
-        disabled={loading}
-      />
 
       <p className="auth-switch text-center text-sm text-slate-500 dark:text-slate-400">
         Don&apos;t have an account?{" "}

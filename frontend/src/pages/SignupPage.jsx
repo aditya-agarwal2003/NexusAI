@@ -78,6 +78,12 @@ export const SignupPage = () => {
         </div>
       )}
 
+      <GoogleAuthButton
+        mode="signup"
+        onError={setError}
+        disabled={loading}
+      />
+
       <form onSubmit={handleSubmit} className="auth-fields">
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.5rem,0.48fr)] gap-3">
           <div>
@@ -173,12 +179,6 @@ export const SignupPage = () => {
           <ArrowRight size={16} aria-hidden="true" />
         </Button>
       </form>
-
-      <GoogleAuthButton
-        mode="signup"
-        onError={setError}
-        disabled={loading}
-      />
 
       <p className="auth-switch text-center text-sm text-slate-500 dark:text-slate-400">
         Already have an account?{" "}

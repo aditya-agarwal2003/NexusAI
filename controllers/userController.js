@@ -243,7 +243,7 @@ export const googleLogin = async (req, res, next) => {
       if (existingUser) {
         return res.status(409).json({
           message:
-            "Please sign in using your existing authentication method.",
+            "Please sign in using your existing authentication method. To enable Google login, go to Settings > Account Security and connect your Google account.",
           code: "ACCOUNT_LINK_REQUIRED",
         });
       }

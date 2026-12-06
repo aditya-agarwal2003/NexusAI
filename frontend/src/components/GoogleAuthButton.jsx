@@ -76,16 +76,7 @@ export const GoogleAuthButton = ({
   }
 
   return (
-    <div className="mt-5 space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-
-        <span className="text-xs text-slate-400">
-          or
-        </span>
-
-        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-      </div>
+    <div className="mt-5 mb-5 space-y-4">
       <div ref={containerRef} className="flex min-w-0 justify-center">
         {loading ? (
           <p
@@ -119,6 +110,15 @@ export const GoogleAuthButton = ({
             useOneTap={false}
           />
         )}
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
+
+        <span className="text-xs text-slate-400">
+          or
+        </span>
+
+        <div className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
       </div>
     </div>
   );
