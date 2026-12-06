@@ -61,9 +61,15 @@ describe("Authentication persistence & NexusAI Workspace", () => {
       </QueryClientProvider>
     );
 
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /Welcome back, Aditya/i })).toBeInTheDocument();
-    });
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: /Welcome back, Aditya/i },
+        { timeout: 5000 }
+      )
+    ).toBeInTheDocument();
+
+    expect(api.getProfile).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/System Design/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /chat message input/i })).toBeInTheDocument();
   });

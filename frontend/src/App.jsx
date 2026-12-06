@@ -1,13 +1,13 @@
-import React, { useEffect } from "react";
+import React, { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "./store/useAuthStore";
 import { useUIStore } from "./store/useUIStore";
-import { LoginPage } from "./pages/LoginPage";
-import { SignupPage } from "./pages/SignupPage";
-import { WorkspacePage } from "./pages/WorkspacePage";
-import { ComparePage } from "./pages/ComparePage";
-import { SettingsPage } from "./pages/SettingsPage";
+const LoginPage = lazy(() => import("./pages/LoginPage").then(module => ({ default: module.LoginPage })));
+const SignupPage = lazy(() => import("./pages/SignupPage").then(module => ({ default: module.SignupPage })));
+const WorkspacePage = lazy(() => import("./pages/WorkspacePage").then(module => ({ default: module.WorkspacePage })));
+const ComparePage = lazy(() => import("./pages/ComparePage").then(module => ({ default: module.ComparePage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then(module => ({ default: module.SettingsPage })));
 import { ToastContainer } from "./components/ui/ToastContainer";
 
 const queryClient = new QueryClient({
@@ -50,6 +50,16 @@ export const AppRoutes = () => {
   const checkAuth = useAuthStore((s) => s.checkAuth);
 
   useEffect(() => {
+    const path = window.location.pathname;
+
+    if (path === "/" || path.startsWith("/chat/")) {
+      import("./pages/WorkspacePage").catch(() => {});
+    } else if (path === "/login") {
+      import("./pages/LoginPage").catch(() => {});
+    } else if (path === "/signup") {
+      import("./pages/SignupPage").catch(() => {});
+    }
+
     checkAuth();
   }, [checkAuth]);
 
@@ -79,6 +89,7 @@ export const AppRoutes = () => {
   }, []);
 
   return (
+    <Suspense fallback={<FullScreenLoader />}>
     <Routes>
       <Route
         path="/login"
@@ -130,6 +141,7 @@ export const AppRoutes = () => {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   );
 };
 
