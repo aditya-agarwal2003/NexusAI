@@ -1,3 +1,6 @@
+import { searchWeb } from "../service/webSearchService.js";
+import { decideWebSearch } from "../service/searchRouterService.js";
+import { getSearchSources, buildSearchContext } from "../service/searchContextService.js";
 import mongoose from "mongoose";
 import Chat from "../model/chatSchema.js";
 import Message from "../model/messageSchema.js";
@@ -99,9 +102,23 @@ export const getMessage = async (req, res, next) => {
 
 export const sendMessage = async (req, res, next) => {
   let reserved = false;
+  let estimatedPromptReserve = 0;
   try {
     const { chatId } = req.params;
-    const { content, model, clientRequestId } = req.body || {};
+    const {
+      content,
+      model,
+      clientRequestId,
+      searchMode = "auto",
+      searchConsent = false,
+    } = req.body || {};
+
+    if (!["auto", "always", "off"].includes(searchMode)) {
+      return res.status(400).json({
+        message: "Invalid search mode",
+        code: "VALIDATION_ERROR",
+      });
+    }
 
     if (typeof content !== "string" || content.trim() === "") {
       return res.status(400).json({
@@ -148,7 +165,7 @@ export const sendMessage = async (req, res, next) => {
       }
     }
 
-    const estimatedPromptReserve = Math.max(1, estimateTokenCount(trimmedContent));
+    estimatedPromptReserve = Math.max(1, estimateTokenCount(trimmedContent));
     const reservedUser = await reserveUserQuota(req.user._id, estimatedPromptReserve);
     if (!reservedUser) {
       return res.status(429).json({
@@ -176,11 +193,44 @@ export const sendMessage = async (req, res, next) => {
       .sort({ createdAt: 1 })
       .skip(chat.summarizedTillMessageNumber || 0);
 
+    const searchResult = await searchWeb({
+      query: trimmedContent,
+      mode: searchMode,
+      consent: searchConsent === true,
+      userId: req.user._id,
+    });
+
+    const sources = getSearchSources(searchResult);
+
+    const extraTokens = estimateTokenCount(
+      buildSearchContext(searchResult)
+    );
+
+    if (extraTokens > 0) {
+      const extraReservation = await reserveUserQuota(
+        req.user._id, extraTokens
+      );
+
+      if (extraReservation) {
+        estimatedPromptReserve += extraTokens;
+      } else {
+        sources.length = 0;
+        searchResult.sources = [];
+        searchResult.status = "quota_exceeded";
+      }
+    }
+
     const messagesForAI = buildMessagesForAI({
       chat,
       oldMessages,
       currentMessage: trimmedContent,
+      searchResult,
     });
+
+    if (!["completed", "skipped"].includes(searchResult.status)) {
+      messagesForAI[0].content +=
+        "\nLive search was unsuccessful. Disclose this limitation and do not invent citations.";
+    }
 
     const { aiReply, respondingModel, usage } = await generateAIResponse({
       model: chat.model,
@@ -202,6 +252,9 @@ export const sendMessage = async (req, res, next) => {
       model: respondingModel || chat.model,
       status: "completed",
       userId: req.user._id,
+      searchMode,
+      searchStatus: searchResult.status,
+      sources,
       usage,
     });
 
@@ -237,7 +290,7 @@ export const sendMessage = async (req, res, next) => {
     if (reserved) {
       await releaseUserQuotaReservation(
         req.user._id,
-        Math.max(1, estimateTokenCount(req.body?.content || ""))
+        estimatedPromptReserve
       ).catch(() => {});
     }
     if (res.headersSent) return;
@@ -254,7 +307,20 @@ export const streamMessage = async (req, res, next) => {
 
   try {
     const { chatId } = req.params;
-    const { content, model, clientRequestId } = req.body || {};
+    const {
+      content,
+      model,
+      clientRequestId,
+      searchMode = "auto",
+      searchConsent = false,
+    } = req.body || {};
+
+    if (!["auto", "always", "off"].includes(searchMode)) {
+      return res.status(400).json({
+        message: "Invalid search mode",
+        code: "VALIDATION_ERROR",
+      });
+    }
 
     if (typeof content !== "string" || content.trim() === "") {
       return res.status(400).json({
@@ -305,11 +371,7 @@ export const streamMessage = async (req, res, next) => {
       .sort({ createdAt: 1 })
       .skip(chat.summarizedTillMessageNumber || 0);
 
-    const messagesForAI = buildMessagesForAI({
-      chat,
-      oldMessages,
-      currentMessage: trimmedContent,
-    });
+
 
     // Establish SSE stream
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
@@ -343,6 +405,71 @@ export const streamMessage = async (req, res, next) => {
 
     writeSSE(res, "userMessage", { userMessage });
 
+    const searchDecision = decideWebSearch({
+      query: trimmedContent,
+      mode: searchMode,
+      consent: searchConsent === true,
+    });
+
+    if (searchDecision.shouldSearch) {
+      writeSSE(res, "search", {
+        status: "searching",
+        sources: [],
+      });
+    }
+
+    const searchResult = await searchWeb({
+      query: trimmedContent,
+      mode: searchMode,
+      consent: searchConsent === true,
+      userId: req.user._id,
+      signal: abortController.signal,
+    });
+
+    if (abortController.signal.aborted) {
+      const error = new Error("Request aborted");
+      error.name = "AbortError";
+      throw error;
+    }
+
+    const sources = getSearchSources(searchResult);
+
+    const additionalTokens = estimateTokenCount(
+      buildSearchContext(searchResult)
+    );
+
+    if (additionalTokens > 0) {
+      const extraReservation = await reserveUserQuota(
+        req.user._id, additionalTokens
+      );
+
+      if (!extraReservation) {
+        sources.length = 0;
+        searchResult.sources = [];
+        searchResult.status = "quota_exceeded";
+      } else {
+        reservedAmount += additionalTokens;
+      }
+    }
+
+    writeSSE(res, "search", {
+      status: searchResult.status,
+      reason: searchResult.reason,
+      sources,
+    });
+
+    const messagesForAI = buildMessagesForAI({
+      chat,
+      oldMessages,
+      currentMessage: trimmedContent,
+      searchResult,
+    });
+
+    if (!["completed", "skipped"].includes(searchResult.status)) {
+      messagesForAI[0].content +=
+        "\nWeb search did not complete successfully. Clearly disclose that live information could not be retrieved. Do not invent citations.";
+    }
+
     const { aiReply, respondingModel, usage } = await streamAIResponse({
       model: chat.model,
       messages: messagesForAI,
@@ -362,6 +489,9 @@ export const streamMessage = async (req, res, next) => {
       model: respondingModel || chat.model,
       status: "completed",
       userId: req.user._id,
+      searchMode,
+      searchStatus: searchResult.status,
+      sources,
       usage,
     });
 
@@ -473,9 +603,21 @@ export const streamMessage = async (req, res, next) => {
 
 export const regenerateMessage = async (req, res, next) => {
   let reserved = false;
+  let reservedAmount = 1;
   try {
     const { chatId } = req.params;
-    const { model } = req.body || {};
+    const {
+      model,
+      searchMode = "auto",
+      searchConsent = false,
+    } = req.body || {};
+
+    if (!["auto", "always", "off"].includes(searchMode)) {
+      return res.status(400).json({
+        message: "Invalid search mode",
+        code: "VALIDATION_ERROR",
+      });
+    }
 
     if (!mongoose.Types.ObjectId.isValid(chatId)) {
       return res.status(400).json({ message: "Invalid chat id", code: "INVALID_CHAT_ID" });
@@ -501,11 +643,7 @@ export const regenerateMessage = async (req, res, next) => {
     let removedAssistantId = null;
 
     if (lastMsg.role === "assistant") {
-      await Message.deleteOne({ _id: lastMsg._id });
       removedAssistantId = lastMsg._id;
-      await Chat.findByIdAndUpdate(chat._id, {
-        $inc: { messageCount: -1 },
-      });
       messages.pop();
     }
 
@@ -527,11 +665,43 @@ export const regenerateMessage = async (req, res, next) => {
       .slice(chat.summarizedTillMessageNumber || 0)
       .filter((m) => String(m._id) !== String(lastUserMsg._id));
 
+    const searchResult = await searchWeb({
+      query: lastUserMsg.content,
+      mode: searchMode,
+      consent: searchConsent === true,
+      userId: req.user._id,
+    });
+
+    const sources = getSearchSources(searchResult);
+    const extraTokens = estimateTokenCount(
+      buildSearchContext(searchResult)
+    );
+
+    if (extraTokens > 0) {
+      const extraReservation = await reserveUserQuota(
+        req.user._id, extraTokens
+      );
+
+      if (extraReservation) {
+        reservedAmount += extraTokens;
+      } else {
+        sources.length = 0;
+        searchResult.sources = [];
+        searchResult.status = "quota_exceeded";
+      }
+    }
+
     const messagesForAI = buildMessagesForAI({
       chat,
       oldMessages: historyBeforePrompt,
       currentMessage: lastUserMsg.content,
+      searchResult,
     });
+
+    if (!["completed", "skipped"].includes(searchResult.status)) {
+      messagesForAI[0].content +=
+        "\nLive search was unsuccessful. Disclose this limitation and do not invent citations.";
+    }
 
     const { aiReply, respondingModel, usage } = await generateAIResponse({
       model: chat.model,
@@ -545,12 +715,25 @@ export const regenerateMessage = async (req, res, next) => {
       model: respondingModel || chat.model,
       status: "completed",
       userId: req.user._id,
+      searchMode,
+      searchStatus: searchResult.status,
+      sources,
       usage,
     });
 
-    await Chat.findByIdAndUpdate(chat._id, { $inc: { messageCount: 1 } });
+    if (removedAssistantId) {
+      await Message.deleteOne({
+        _id: removedAssistantId,
+        chatId: chat._id,
+        userId: req.user._id,
+      });
+    } else {
+      await Chat.findByIdAndUpdate(chat._id, {
+        $inc: { messageCount: 1 },
+      });
+    }
     await addChatTokenUsage(chat._id, usage);
-    const updatedUser = await reconcileUserTokenUsage(req.user._id, usage.totalTokens, 1);
+    const updatedUser = await reconcileUserTokenUsage(req.user._id, usage.totalTokens, reservedAmount);
     reserved = false;
 
     return res.status(200).json({
@@ -565,7 +748,7 @@ export const regenerateMessage = async (req, res, next) => {
     if (reserved) {
       await releaseUserQuotaReservation(
         req.user._id,
-        Math.max(1, estimateTokenCount(req.body?.content || ""))
+        reservedAmount
       ).catch(() => {});
     }
     return next(err);

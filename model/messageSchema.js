@@ -40,6 +40,33 @@ const messageSchema = new mongoose.Schema({
     default: null
   },
 
+  searchMode: {
+    type: String,
+    enum: ["auto", "always", "off"],
+    default: "off"
+  },
+
+  searchStatus: {
+    type: String,
+    enum: [
+      "skipped",
+      "completed",
+      "empty",
+      "failed",
+      "unavailable",
+      "quota_exceeded",
+      "aborted"
+    ],
+    default: "skipped"
+  },
+
+  sources: [{
+    _id: false,
+    id: Number,
+    title: String,
+    url: String
+  }],
+
   tokens: {
     type: Number,
     default: 0

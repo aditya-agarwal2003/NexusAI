@@ -1,11 +1,14 @@
 import React, { useEffect, useRef } from "react";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, Square, Globe } from "lucide-react";
 
 export const ChatInput = ({
   value,
   onChange,
   onSend,
   onStop,
+  searchMode = "auto",
+  searchConsent = false,
+  onSearchModeChange,
   isStreaming = false,
   disabled = false,
   placeholder = "Message NexusAI…",
@@ -65,6 +68,27 @@ export const ChatInput = ({
               <ArrowUp className="h-4 w-4" />
             </button>
           )}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1.5 text-xs dark:border-slate-700">
+            <Globe className="h-3.5 w-3.5 text-emerald-600" />
+            <select
+              aria-label="Web search mode"
+              value={searchConsent ? searchMode : "off"}
+              onChange={(e) => onSearchModeChange?.(e.target.value)}
+              disabled={isStreaming || disabled}
+              className="cursor-pointer bg-transparent text-slate-700 outline-none dark:text-slate-200 dark:bg-slate-900"
+            >
+              <option value="auto">Auto Search</option>
+              <option value="always">Always Search</option>
+              <option value="off">Search Off</option>
+            </select>
+          </div>
+          <span className="text-[11px] text-slate-400">
+            {searchConsent && searchMode !== "off"
+              ? "Eligible queries may be sent to a search provider."
+              : "External search disabled"}
+          </span>
         </div>
         <p className="mt-2 flex flex-wrap justify-between gap-x-3 text-[11px] text-slate-400 dark:text-slate-500">
           <span>Check important facts and code.</span>

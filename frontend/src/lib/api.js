@@ -92,30 +92,30 @@ export const api = {
 
   // Messages
   getMessages: (chatId) => request(`/msg/${chatId}`),
-  sendMessage: ({ chatId, content, model, clientRequestId }) => {
+  sendMessage: ({ chatId, content, model, clientRequestId, searchMode = "auto", searchConsent = false }) => {
     const path = chatId ? `/msg/${chatId}` : "/msg";
     return request(path, {
       method: "POST",
-      body: JSON.stringify({ content, model, clientRequestId }),
+      body: JSON.stringify({ content, model, clientRequestId, searchMode, searchConsent }),
     });
   },
-  regenerateMessage: (chatId, { model } = {}) =>
+  regenerateMessage: (chatId, { model, searchMode = "auto", searchConsent = false } = {}) =>
     request(`/msg/${chatId}/regenerate`, {
       method: "POST",
-      body: JSON.stringify({ model }),
+      body: JSON.stringify({ model, searchMode, searchConsent }),
     }),
 
   /**
    * Streams assistant response over SSE using fetch + ReadableStream.
    */
-  async streamMessage({ chatId, content, model, clientRequestId, signal, onEvent }) {
+  async streamMessage({ chatId, content, model, clientRequestId, signal, onEvent, searchMode = "auto", searchConsent = false }) {
     const path = chatId ? `/msg/${chatId}/stream` : "/msg/stream";
     const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       signal,
-      body: JSON.stringify({ content, model, clientRequestId }),
+      body: JSON.stringify({ content, model, clientRequestId, searchMode, searchConsent }),
     });
 
     if (!res.ok) {

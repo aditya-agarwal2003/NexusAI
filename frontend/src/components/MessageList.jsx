@@ -8,7 +8,7 @@ import {
   RotateCcw,
   ArrowDown,
 
-  AlertCircle,
+  AlertCircle, Globe, ExternalLink,
 } from "lucide-react";
 import { useAuthStore } from "../store/useAuthStore";
 import { BrandMark } from "./Brand";
@@ -42,6 +42,7 @@ export const MessageList = ({
   streamingContent = "",
   isStreaming = false,
   retryStatus = "",
+  searchStatus = "",
   lastFailedPrompt = null,
   onSelectSuggestion,
   onRegenerate,
@@ -143,6 +144,53 @@ export const MessageList = ({
                   ) : (
                     <>
                       <MarkdownRenderer content={msg.content} />
+                      {msg.searchStatus === "completed" &&
+                        Array.isArray(msg.sources) &&
+                        msg.sources.length > 0 && (
+                        <div className="mt-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                          <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-emerald-600">
+                            <Globe className="h-4 w-4" />
+                            Web sources
+                          </div>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {msg.sources.slice(0, 5).map((source, i) => {
+                              try {
+                                const url = new URL(source.url);
+
+                                if (!["http:", "https:"].includes(url.protocol) ||
+                                    url.username || url.password) return null;
+
+                                return (
+                                  <a
+                                    key={i}
+                                    href={url.href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="min-w-0 rounded-lg border border-slate-200 p-2.5 transition hover:border-emerald-600 dark:border-slate-700"
+                                  >
+                                    <div className="flex items-center gap-1 text-[10px] text-slate-500">
+                                      [{source.id}] {url.hostname}
+                                      <ExternalLink className="ml-auto h-3 w-3 shrink-0" />
+                                    </div>
+                                    <p className="mt-1 line-clamp-2 text-xs font-medium">
+                                      {source.title}
+                                    </p>
+                                  </a>
+                                );
+                              } catch {
+                                return null;
+                              }
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {["failed", "empty", "unavailable", "quota_exceeded"].includes(msg.searchStatus) && (
+                        <p className="mt-3 text-xs text-amber-600">
+                          Live web search was unavailable or limited.
+                        </p>
+                      )}
+
                       <div className="response-controls mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-slate-800/80">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
                           {msg.model && <span className="break-all font-mono">{msg.model}</span>}
@@ -219,7 +267,9 @@ export const MessageList = ({
                     <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:0.15s]" />
                     <span className="h-2 w-2 animate-bounce rounded-full bg-slate-400 [animation-delay:0.3s]" />
                     <span className="ml-1">
-                      {retryStatus || "Generating response..."}
+                      {searchStatus === "searching"
+                        ? "Searching the web..."
+                        : retryStatus || "Generating response..."}
                     </span>
                   </div>
                 )}

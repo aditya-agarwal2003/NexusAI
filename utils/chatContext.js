@@ -1,4 +1,9 @@
-export const SYSTEM_PROMPT = `You are GPT-Agent, a helpful, accurate, and concise AI assistant.
+import {
+  buildSearchContext,
+  SEARCH_SYSTEM_RULES,
+} from "../service/searchContextService.js";
+
+export const SYSTEM_PROMPT = `You are NexusAI, a helpful, accurate, and concise AI assistant.
 Answer the user's question clearly and directly.
 If the user asks for code, provide clean, practical, and well-structured code.
 If the user asks for an explanation, explain in a clear and structured way.
@@ -26,17 +31,23 @@ export const buildMessagesForAI = ({
   chat,
   oldMessages = [],
   currentMessage,
+  searchResult = null,
   maxContextChars = DEFAULT_MAX_CONTEXT_CHARS,
   maxContextMessages = DEFAULT_MAX_CONTEXT_MESSAGES,
 }) => {
+  const searchContext = buildSearchContext(searchResult);
+  const systemPrompt = searchContext
+    ? SYSTEM_PROMPT + "\n" + SEARCH_SYSTEM_RULES
+    : SYSTEM_PROMPT;
+
   const messages = [
     {
       role: "system",
-      content: SYSTEM_PROMPT,
+      content: systemPrompt,
     },
   ];
 
-  let usedChars = SYSTEM_PROMPT.length;
+  let usedChars = systemPrompt.length + searchContext.length;
   let summaryIncluded = false;
 
   if (chat?.summary && chat.summary.trim() !== "") {
@@ -82,6 +93,13 @@ export const buildMessagesForAI = ({
   }
 
   messages.push(...selectedHistory);
+
+  if (searchContext) {
+    messages.push({
+      role: "user",
+      content: searchContext,
+    });
+  }
 
   if (currentMessage && currentMessage.trim() !== "") {
     messages.push({

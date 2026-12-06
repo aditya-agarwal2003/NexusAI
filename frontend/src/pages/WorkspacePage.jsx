@@ -33,6 +33,29 @@ export const WorkspacePage = () => {
   const addToast = useUIStore((s) => s.addToast);
 
   const [input, setInput] = useState("");
+  const [searchMode, setSearchMode] = useState("auto");
+  const [searchConsent, setSearchConsent] = useState(false);
+  const [searchStatus, setSearchStatus] = useState("");
+
+  const handleSearchMode = (mode) => {
+    if (mode === "off") {
+      setSearchMode("off");
+      setSearchConsent(false);
+      return;
+    }
+
+    if (!searchConsent) {
+      const accepted = window.confirm(
+        "Enable web search? Eligible questions may be sent to an external search provider. Avoid sharing sensitive or personal information. You can disable search at any time."
+      );
+
+      if (!accepted) return;
+
+      setSearchConsent(true);
+    }
+
+    setSearchMode(mode);
+  };
   const [messages, setMessages] = useState([]);
   const [streamingContent, setStreamingContent] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -81,7 +104,11 @@ export const WorkspacePage = () => {
   }, [chatId, chatData, setSelectedModel]);
 
   const regenerateMutation = useMutation({
-    mutationFn: () => api.regenerateMessage(chatId, { model: selectedModel }),
+    mutationFn: () => api.regenerateMessage(chatId, {
+      model: selectedModel,
+      searchMode,
+      searchConsent,
+    }),
     onSuccess: (res) => {
       setMessages((prev) => {
         const next = [...prev];
@@ -118,6 +145,7 @@ export const WorkspacePage = () => {
 
     setLastFailedPrompt(null);
     setRetryStatus("");
+    setSearchStatus("");
     if (promptText === undefined) setInput("");
     setIsStreaming(true);
     setStreamingContent("");
@@ -135,12 +163,16 @@ export const WorkspacePage = () => {
         content: trimmed,
         model: selectedModel,
         clientRequestId,
+        searchMode,
+        searchConsent,
         signal: controller.signal,
         onEvent: (event, data) => {
           if (event === "chat") {
             activeChatId = data.chatId;
           } else if (event === "userMessage" && data.userMessage) {
             setMessages((prev) => [...prev, data.userMessage]);
+          } else if (event === "search") {
+            setSearchStatus(data.status || "");
           } else if (event === "retry") {
             setRetryStatus("Retrying with an available free model...");
           } else if (event === "delta" && typeof data.content === "string") {
@@ -198,6 +230,7 @@ export const WorkspacePage = () => {
     } finally {
       setIsStreaming(false);
       setRetryStatus("");
+      setSearchStatus("");
       abortControllerRef.current = null;
     }
   };
@@ -266,6 +299,7 @@ export const WorkspacePage = () => {
             streamingContent={streamingContent}
             isStreaming={isStreaming}
             retryStatus={retryStatus}
+            searchStatus={searchStatus}
             lastFailedPrompt={lastFailedPrompt}
             onSelectSuggestion={(prompt) => sendPrompt(prompt)}
             onRegenerate={() => regenerateMutation.mutate()}
@@ -279,6 +313,9 @@ export const WorkspacePage = () => {
           onChange={setInput}
           onSend={() => sendPrompt()}
           onStop={handleStop}
+          searchMode={searchMode}
+          searchConsent={searchConsent}
+          onSearchModeChange={handleSearchMode}
           isStreaming={isStreaming}
           disabled={isQuotaExhausted}
           placeholder={
