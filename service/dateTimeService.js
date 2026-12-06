@@ -1,5 +1,11 @@
 import { getRuntimeContext } from "../utils/runtimeContext.js";
 
+const DATETIME_PATTERNS = [
+  /^(?:(?:what is|what's|tell me|show me|give me)\s+)?(?:the\s+)?(?:current\s+)?(?:date and time|time and date|date & time|time & date)(?:\s+(?:now|today))?$/i,
+  /^(aaj ki date aur time|abhi ka date aur time|date aur time batao|date and time batao|aaj ki date aur abhi ka time)$/i,
+  /^(आज की तारीख और समय|अभी की तारीख और समय)$/u,
+];
+
 const TIME_PATTERNS = [
   /^(what (?:is|s) the time(?: now)?|what time is it(?: now)?|current time|time now|tell me the time|time)$/i,
   /^(abhi (?:kitne baje hain|kya time hai|kitna time hua hai)|time batao?|time bata do|abhi ka time)$/i,
@@ -35,6 +41,13 @@ export const resolveDateTimeQuery = ({
   const zoneLabel = context.timezoneKnown
     ? context.timezone
     : "UTC — your local timezone is unavailable";
+
+  if (DATETIME_PATTERNS.some(pattern => pattern.test(text))) {
+    return {
+      type: "time",
+      answer: `Today is **${context.date}**.\n\nThe current time is **${context.time}**.\n\nTimezone: ${zoneLabel}`,
+    };
+  }
 
   if (TIME_PATTERNS.some(pattern => pattern.test(text))) {
     return {
