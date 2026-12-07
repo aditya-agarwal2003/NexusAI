@@ -258,9 +258,9 @@ Latest local verification:
 
 | Test suite | Passed |
 |---|---:|
-| Backend | 111 |
+| Backend | 115 |
 | Frontend | 16 |
-| Total | 127 |
+| Total | 131 |
 | Production build | Passed |
 
 Tests cover authentication, Google account linking, consent enforcement, privacy routing, data export, account deletion, CSRF protection, cross-account isolation, streaming reliability, memory, quotas, and web search.

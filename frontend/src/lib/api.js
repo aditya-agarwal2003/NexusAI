@@ -94,6 +94,7 @@ export const api = {
     }),
 
   logout: () => request("/user/logout", { method: "POST" }),
+  getSession: () => request("/user/session"),
   getProfile: () => request("/user/profile"),
   correctProfile: (name) => request("/user/profile", { method: "PATCH", body: JSON.stringify({ name }) }),
   exportPersonalData: () => request("/user/export", {}, true),

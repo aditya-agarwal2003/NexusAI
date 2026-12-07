@@ -21,7 +21,7 @@ describe("Authentication persistence & NexusAI Workspace", () => {
   });
 
   it("redirects unauthenticated users to /login", async () => {
-    vi.spyOn(api, "getProfile").mockRejectedValue(new Error("Unauthorized"));
+    vi.spyOn(api, "getSession").mockResolvedValue({ authenticated: false, user: null });
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -38,7 +38,7 @@ describe("Authentication persistence & NexusAI Workspace", () => {
   });
 
   it("renders NexusAI workspace when authenticated via cookie session", async () => {
-    vi.spyOn(api, "getProfile").mockResolvedValue({
+    vi.spyOn(api, "getSession").mockResolvedValue({ authenticated: true,
       user: {
         id: "u1",
         name: "Aditya",
@@ -72,13 +72,13 @@ describe("Authentication persistence & NexusAI Workspace", () => {
       )
     ).toBeInTheDocument();
 
-    expect(api.getProfile).toHaveBeenCalledTimes(1);
+    expect(api.getSession).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/System Design/i)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: /chat message input/i })).toBeInTheDocument();
   });
 
   it("redirects a signed-in account without current consent and leaves both optional purposes unchecked", async () => {
-    vi.spyOn(api, "getProfile").mockResolvedValue({ user: { id: "legacy", name: "Existing user" } });
+    vi.spyOn(api, "getSession").mockResolvedValue({ authenticated: true, user: { id: "legacy", name: "Existing user" } });
     vi.spyOn(api, "getConsent").mockResolvedValue({
       coreAccepted: false,
       revision: 0,

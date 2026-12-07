@@ -153,6 +153,18 @@ export const profile = async (req, res, next) => {
   }
 };
 
+export const session = async (req, res, next) => {
+  try {
+    const freshUser = await resetUsageIfNeeded(req.user);
+    return res.status(200).json({
+      authenticated: true,
+      user: formatUser(freshUser || req.user),
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 const profileCorrection = z.object({
   name: z.string().trim().min(3).max(100).regex(/^[^\p{C}]+$/u),
 }).strict();

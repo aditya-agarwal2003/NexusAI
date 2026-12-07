@@ -34,7 +34,7 @@ describe("Public policies and account notices", () => {
     ["/privacy", "Privacy Policy", "Optional web search and location", "#search-and-location"],
     ["/terms", "Terms of Service", "Applicable law and contact", "#law-and-contact"],
   ])("opens %s without authentication and provides working contents targets", async (path, title, section, anchor) => {
-    vi.spyOn(api, "getProfile").mockRejectedValue(new Error("Unauthorized"));
+    vi.spyOn(api, "getSession").mockResolvedValue({ authenticated: false, user: null });
     open(path);
     expect(await screen.findByRole("heading", { name: title, level: 1 }, { timeout: 12000 })).toBeInTheDocument();
     const toc = screen.getByRole("navigation", { name: "Table of contents" });
@@ -49,7 +49,7 @@ describe("Public policies and account notices", () => {
     ["/login", "Sign in to NexusAI", "Sign in"],
     ["/signup", "Create an account", "Create account"],
   ])("places both policy links before the %s submission action", async (path, heading, submit) => {
-    vi.spyOn(api, "getProfile").mockRejectedValue(new Error("Unauthorized"));
+    vi.spyOn(api, "getSession").mockResolvedValue({ authenticated: false, user: null });
     open(path);
     await screen.findByRole("heading", { name: heading, level: 1 }, { timeout: 12000 });
     const terms = screen.getByRole("link", { name: "Terms" });
@@ -63,7 +63,7 @@ describe("Public policies and account notices", () => {
     ["google", true, false],
     ["both", true, true],
   ])("shows the relevant account disclosure for %s sign-in", async (authProvider, googleConnected, hasPassword) => {
-    vi.spyOn(api, "getProfile").mockResolvedValue({ user: { id: "u1", name: "Example User", authProvider, googleConnected, hasPassword } });
+    vi.spyOn(api, "getSession").mockResolvedValue({ authenticated: true, user: { id: "u1", name: "Example User", authProvider, googleConnected, hasPassword } });
     vi.spyOn(api, "getConsent").mockResolvedValue({
       revision: 0, coreAccepted: false, requiredPurposes: ["account_management", "ai_processing", "chat_history"],
       optional: {}, versions: { privacyPolicy: "1.1.0", terms: "1.1.0", consent: "1.1.0", minimumAge: 18 },

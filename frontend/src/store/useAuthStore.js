@@ -28,19 +28,12 @@ export const useAuthStore = create((set) => ({
 
     authRequest = Promise.resolve().then(async () => {
       try {
-        const data = await api.getProfile();
+        const data = await api.getSession();
 
         if (version !== authVersion) return;
 
         set({
-          user: data.user || {
-            id: data.id,
-            name: data.name,
-            age: data.age,
-            email: data.email,
-            usage: data.usage,
-            createdAt: data.createdAt,
-          },
+          user: data.authenticated === true ? data.user : null,
           isCheckingAuth: false,
         });
       } catch {

@@ -90,3 +90,78 @@ describe("Auth & User Routes", () => {
     expect(afterDelete.status).toBe(401);
   });
 });
+
+describe("Session Check Security", () => {
+  it("returns an unauthenticated session without a JWT", async () => {
+    const res = await request(app).get("/user/session");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      authenticated: false,
+      user: null,
+    });
+    expect(res.headers["cache-control"]).toContain("no-store");
+  });
+
+  it("returns the authenticated user without sensitive fields", async () => {
+    const agent = request.agent(app);
+    const signup = await agent.post("/user/signup").send(validUser);
+    expect(signup.status).toBe(201);
+
+    const res = await agent.get("/user/session");
+
+    expect(res.status).toBe(200);
+    expect(res.body.authenticated).toBe(true);
+    expect(res.body.user.email).toBe(validUser.email);
+    expect(res.body.user.password).toBeUndefined();
+    expect(res.body.user.consent).toBeUndefined();
+    expect(res.headers["cache-control"]).toContain("no-store");
+  });
+
+  it("rejects invalid and expired JWTs without authenticating the session", async () => {
+    const expiredToken = jwt.sign(
+      { id: "507f1f77bcf86cd799439011" },
+      process.env.JWT_SECRET,
+      { expiresIn: -10 }
+    );
+
+    for (const token of ["not.a.valid.jwt", expiredToken]) {
+      const res = await request(app)
+        .get("/user/session")
+        .set("Cookie", [`token=${token}`]);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        authenticated: false,
+        user: null,
+      });
+    }
+  });
+
+  it("preserves protected profile security and rejects deleted accounts", async () => {
+    const agent = request.agent(app);
+    const signup = await agent.post("/user/signup").send(validUser);
+    expect(signup.status).toBe(201);
+
+    const cookie = signup.headers["set-cookie"][0].split(";")[0];
+
+    const deleted = await agent.delete("/user/delete")
+      .send({ confirmation: "DELETE" });
+
+    expect(deleted.status).toBe(200);
+
+    const session = await request(app)
+      .get("/user/session")
+      .set("Cookie", cookie);
+
+    expect(session.status).toBe(200);
+    expect(session.body.authenticated).toBe(false);
+    expect(session.body.user).toBeNull();
+
+    const profile = await request(app)
+      .get("/user/profile")
+      .set("Cookie", cookie);
+
+    expect(profile.status).toBe(401);
+  });
+});

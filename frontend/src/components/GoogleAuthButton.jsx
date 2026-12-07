@@ -89,7 +89,7 @@ export const GoogleAuthButton = ({
           <p className="py-3 text-sm text-slate-500">
             Please wait...
           </p>
-        ) : (
+        ) : !buttonWidth ? null : (
           <GoogleLogin
             onSuccess={handleSuccess}
             onError={() =>
@@ -108,6 +108,7 @@ export const GoogleAuthButton = ({
             shape="rectangular"
             logo_alignment="left"
             useOneTap={false}
+            use_fedcm_for_button={true}
           />
         )}
       </div>

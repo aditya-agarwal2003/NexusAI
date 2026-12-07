@@ -7,6 +7,7 @@ import {
   login,
   signup,
   profile,
+  session,
   logout,
   deleteAccount,
   correctProfile,
@@ -17,7 +18,7 @@ import {
   createAuthChallenge,
 } from "../controllers/userController.js";
 
-import authUserMiddleware, { authForDeletion } from "../middlewares/authUserMiddleware.js";
+import authUserMiddleware, { authForDeletion, authForSession } from "../middlewares/authUserMiddleware.js";
 import { authLimiter, exportLimiter, locationLimiter } from "../middlewares/rateLimiters.js";
 import { googleAuthSecurity } from "../middlewares/googleAuthSecurity.js";
 
@@ -65,6 +66,7 @@ userRouter.post(
   trackAccountWork(setPassword)
 );
 
+userRouter.get("/session", noStore, authForSession, session);
 userRouter.get("/profile", noStore, authForDeletion, profile);
 userRouter.patch("/profile", noStore, authUserMiddleware, correctProfile);
 userRouter.get("/export", noStore, authUserMiddleware, exportLimiter, trackAccountWork(exportPersonalData));
