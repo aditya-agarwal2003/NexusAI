@@ -1,6 +1,10 @@
 import { normalizeLocation } from "../utils/runtimeContext.js";
 
 const CITY_PATTERNS = [
+  /^(?:batao?\s+)?(?:main|mein|mai|me)?\s*(?:abhi\s+)?(?:kha|kaha|kahan|kidhar)(?:\s+(?:pe|par))?(?:\s+abhi)?\s+(?:hu|hun|hoon|hoo)(?:\s+abhi)?(?:\s+(?:main|mein|mai|me))?$/i,
+  /^(?:batao?\s+)?(?:main|mein|mai|me)\s+(?:abhi\s+)?(?:kha|kaha|kahan|kidhar)(?:\s+present)?\s+(?:hu|hun|hoon|hoo)$/i,
+  /^(?:means\s+)?where (?:am i|i am)(?: currently| present| present at present| at present| at the moment| right now| now)?$/i,
+  /^do you know where i am(?: right now| currently)?$/i,
   /^(where am i(?: right now| now)?|what is my location|what is my current location)$/i,
   /^(which city am i in|what city am i in|what is my city|my current city)$/i,
   /^(main (?:abhi )?kahan hoon|mai (?:abhi )?kaha hu)$/i,
@@ -27,12 +31,12 @@ export const resolveLocationQuery = ({
 
   const text = query.trim()
     .replace(/[?!।.]+$/u, "")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ").trim();
 
   const saved = normalizeLocation(location);
 
   const hindi = /[\u0900-\u097F]/u.test(text);
-  const hinglish = /^(main|mai|meri|mera)\b/i.test(text);
+  const hinglish = /\b(main|mein|mai|meri|mera|kha|kaha|kahan|kidhar|abhi|batao)\b/i.test(text);
 
   if (ADDRESS_PATTERNS.some(p => p.test(text))) {
     return {

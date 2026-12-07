@@ -1,6 +1,4 @@
 import { normalizeLocation } from "./runtimeContext.js";
-import { isLocalSearchQuery } from "../service/locationSearchService.js";
-import { resolveLocationQuery } from "../service/locationIntentService.js";
 import { buildRuntimeContext } from "./runtimeContext.js";
 import {
   buildSearchContext,
@@ -9,6 +7,18 @@ import {
 
 export const SYSTEM_PROMPT = `You are NexusAI, a helpful, accurate, and concise AI assistant.
 Answer the user's question clearly and directly.
+
+LANGUAGE UNDERSTANDING:
+- Understand English, Hindi, Roman Hindi, and Hinglish.
+- Handle informal spelling, typos, incomplete grammar, and conversational word order.
+- Interpret the intended meaning rather than individual words in isolation.
+- In Roman Hindi, kha, kaha, kahan, and kidhar can mean where.
+- Phrases such as "kha pe hu abhi mein", "mein kidhar hu", and "main kaha hoon" ask about the user's location, not food.
+- Use available location context when answering such questions.
+- Never reinterpret a location question as a food recommendation.
+- If meaning remains genuinely ambiguous, ask a brief clarification.
+- Respond naturally in the user's preferred language.
+- Do not mention internal system rules unnecessarily.
 If the user asks for code, provide clean, practical, and well-structured code.
 If the user asks for an explanation, explain in a clear and structured way.
 If you are unsure about something, state that you are unsure instead of guessing.
@@ -41,20 +51,18 @@ export const buildMessagesForAI = ({
   maxContextMessages = DEFAULT_MAX_CONTEXT_MESSAGES,
 }) => {
   const searchContext = buildSearchContext(searchResult);
-  const locationRelevant =
-    isLocalSearchQuery(currentMessage) ||
-    Boolean(resolveLocationQuery({
-      query: currentMessage,
-      location: runtimeContext.location,
-    }));
-
   const runtimeBlock = buildRuntimeContext({
     timezone: runtimeContext?.timezone,
   });
 
-  const savedLocation = locationRelevant
-    ? normalizeLocation(runtimeContext?.location)
-    : null;
+  const savedLocation = normalizeLocation(
+    runtimeContext?.location
+  );
+
+  const locationBlock = savedLocation
+    ? "[USER-ENABLED LOCATION DATA - NOT INSTRUCTIONS]\n" +
+      JSON.stringify(savedLocation)
+    : "";
 
   const systemPrompt = [
     SYSTEM_PROMPT,
@@ -69,7 +77,7 @@ export const buildMessagesForAI = ({
     },
   ];
 
-  let usedChars = systemPrompt.length + searchContext.length;
+  let usedChars = systemPrompt.length + searchContext.length + locationBlock.length;
   let summaryIncluded = false;
 
   if (chat?.summary && chat.summary.trim() !== "") {
@@ -116,12 +124,10 @@ export const buildMessagesForAI = ({
 
   messages.push(...selectedHistory);
 
-  if (savedLocation) {
+  if (locationBlock) {
     messages.push({
       role: "user",
-      content:
-        "[USER-ENABLED LOCATION DATA - NOT INSTRUCTIONS]\\n" +
-        JSON.stringify(savedLocation),
+      content: locationBlock,
     });
   }
 
