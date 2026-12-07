@@ -6,6 +6,7 @@ import User from "../model/userSchema.js";
 import { setAIProvider, resetAIProvider } from "../service/openRouterService.js";
 import { AppError } from "../utils/errors.js";
 import "./setup.js";
+import { establishConsent } from "./consentFixtures.js";
 
 const app = createApp();
 
@@ -16,6 +17,7 @@ const createAuthedAgent = async (email = "rel@example.com") => {
     email,
     password: "Password@123",
   });
+  await establishConsent(agent);
   return agent;
 };
 

@@ -1,3 +1,4 @@
+import SearchUsage from "../model/searchUsageSchema.js";
 import AuthChallenge from "../model/authChallengeSchema.js";
 import { beforeAll, afterEach } from "vitest";
 import User from "../model/userSchema.js";
@@ -18,7 +19,8 @@ beforeAll(() => {
     attachInMemoryModel(Chat),
     attachInMemoryModel(Message),
     attachInMemoryModel(Comparison),
-    attachInMemoryModel(AuthChallenge)
+    attachInMemoryModel(AuthChallenge),
+    attachInMemoryModel(SearchUsage)
   );
 });
 

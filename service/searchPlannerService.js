@@ -5,6 +5,7 @@ export const planFollowUpSearch = async ({
   context = [],
   signal,
   onUsage,
+  providerRoutingContext,
 } = {}) => {
   if (
     typeof query !== "string" ||
@@ -17,6 +18,7 @@ export const planFollowUpSearch = async ({
 
   try {
     const result = await generateAIResponse({
+      providerRoutingContext,
       model: "openrouter/free",
       maxTokens: 512,
       timeoutMs: 8000,

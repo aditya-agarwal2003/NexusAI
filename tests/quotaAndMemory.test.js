@@ -8,6 +8,7 @@ import { buildMessagesForAI } from "../utils/chatContext.js";
 import { updateSummaryIfNeeded } from "../service/summaryService.js";
 import { setAIProvider, resetAIProvider } from "../service/openRouterService.js";
 import "./setup.js";
+import { establishConsent } from "./consentFixtures.js";
 
 const app = createApp();
 
@@ -23,6 +24,7 @@ describe("Quota Enforcement, Memory, Summary & Model Comparison", () => {
       email: "quota@example.com",
       password: "Password@123",
     });
+    await establishConsent(agent);
 
     // Set user 3 tokens below limit (enough for 1 short prompt, not 2)
     await User.updateOne(
@@ -58,7 +60,7 @@ describe("Quota Enforcement, Memory, Summary & Model Comparison", () => {
       chat,
       oldMessages,
       currentMessage: "Latest question",
-      maxContextChars: 2500,
+      maxContextChars: 5000,
       maxContextMessages: 10,
     });
 
@@ -72,6 +74,7 @@ describe("Quota Enforcement, Memory, Summary & Model Comparison", () => {
     expect(summaryMsg).toBeDefined();
     expect(summaryMsg.role).toBe("user");
     expect(built.length).toBeLessThanOrEqual(14);
+    expect(built.reduce((total, message) => total + message.content.length, 0)).toBeLessThanOrEqual(5000);
   });
 
   it("runs summary generation with concurrency lock and exposes Memory Inspector", async () => {
@@ -81,6 +84,7 @@ describe("Quota Enforcement, Memory, Summary & Model Comparison", () => {
       email: "memory@example.com",
       password: "Password@123",
     });
+    await establishConsent(agent);
 
     const user = await User.findOne({ email: "memory@example.com" });
     const chat = await Chat.create({
@@ -131,6 +135,7 @@ describe("Quota Enforcement, Memory, Summary & Model Comparison", () => {
       email: "compare@example.com",
       password: "Password@123",
     });
+    await establishConsent(agent);
 
     const cmpRes = await agent.post("/compare").send({
       prompt: "Explain CAP theorem",
@@ -162,6 +167,7 @@ describe("Quota Enforcement, Memory, Summary & Model Comparison", () => {
       email: "boundary@example.com",
       password: "Password@123",
     });
+    await establishConsent(agent);
 
     // Exhausted quota with expired resetAt -> should reset on next request
     await User.updateOne(
@@ -199,6 +205,7 @@ describe("Quota Enforcement, Memory, Summary & Model Comparison", () => {
       email: "inject@example.com",
       password: "Password@123",
     });
+    await establishConsent(agent);
 
     const user = await User.findOne({ email: "inject@example.com" });
     const chat = await Chat.create({

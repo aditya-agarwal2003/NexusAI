@@ -1,13 +1,13 @@
-import React, { useState } from "react";
+import { useConsent } from "../lib/useConsent";
+import React from "react";
 import { useNavigate } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   PanelLeft,
   User,
   Sun,
   Moon,
   LogOut,
-  Trash2,
   Clock,
   Cpu,
 } from "lucide-react";
@@ -18,10 +18,13 @@ import { Sidebar } from "../components/Sidebar";
 import AccountSecurity from "../components/AccountSecurity";
 import LocationSettings from "../components/LocationSettings";
 import { Button } from "../components/ui/Button";
-import { Dialog } from "../components/ui/Dialog";
+import { PrivacySettings } from "../components/PrivacySettings";
+import { Brand } from "../components/Brand";
 
 export const SettingsPage = () => {
   const navigate = useNavigate();
+  const { data: consent } = useConsent();
+  const locationGrant = consent?.optional.location_awareness;
   const queryClient = useQueryClient();
 
   const user = useAuthStore((s) => s.user);
@@ -31,28 +34,37 @@ export const SettingsPage = () => {
   const theme = useUIStore((s) => s.theme);
   const setTheme = useUIStore((s) => s.setTheme);
   const selectedModel = useUIStore((s) => s.selectedModel);
-  const addToast = useUIStore((s) => s.addToast);
-
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const workspaceAllowed = Boolean(consent?.coreAccepted && !user?.deletionPending);
 
   const { data: chatsData } = useQuery({
     queryKey: ["chats", "settings-stats"],
     queryFn: () => api.getRecentChats({ limit: 50 }),
-    enabled: Boolean(user),
+    enabled: workspaceAllowed,
   });
 
-  const deleteAccountMutation = useMutation({
-    mutationFn: () => api.deleteAccount(),
-    onSuccess: async () => {
+  const signOut = async () => {
+    try {
       await logout();
+    } finally {
       queryClient.clear();
-      addToast({ title: "Account deleted", variant: "success" });
-      navigate("/signup");
-    },
-    onError: (err) => {
-      addToast({ title: "Delete failed", description: err.message, variant: "error" });
-    },
-  });
+      navigate("/login", { replace: true });
+    }
+  };
+
+  if (!workspaceAllowed) {
+    return (
+      <div className="auth-shell">
+        <header className="auth-masthead">
+          <Brand />
+          <Button variant="outline" onClick={signOut}>Sign out</Button>
+        </header>
+        <main className="mx-auto w-full max-w-2xl py-8 sm:py-12">
+          <h1 className="display-heading mb-6">Settings</h1>
+          <PrivacySettings />
+        </main>
+      </div>
+    );
+  }
 
   const tokenUsed = user?.usage?.tokenUsed;
   const tokenLimit = user?.usage?.tokenLimit;
@@ -112,9 +124,11 @@ export const SettingsPage = () => {
 
             <AccountSecurity />
 
+            <PrivacySettings />
             {(user?.id || user?._id) && (
               <LocationSettings
-                key={user.id || user._id}
+                key={locationGrant || user.id || user._id}
+                grant={locationGrant}
                 userId={user.id || user._id}
               />
             )}
@@ -241,57 +255,10 @@ export const SettingsPage = () => {
               </div>
             </section>
 
-            {/* Session & Danger Zone */}
-            <section className="account-actions flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Account Actions
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Sign out or permanently delete your account and all chat history.
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={async () => {
-                    await logout();
-                    queryClient.clear();
-                    navigate("/login");
-                  }}
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Log out</span>
-                </Button>
-                <Button variant="danger" onClick={() => setConfirmDeleteOpen(true)}>
-                  <Trash2 className="h-4 w-4" />
-                  <span>Delete Account</span>
-                </Button>
-              </div>
-            </section>
+            <Button variant="outline" onClick={signOut}><LogOut className="h-4 w-4" /> Sign out</Button>
           </div>
         </main>
       </div>
-
-      <Dialog
-        open={confirmDeleteOpen}
-        onClose={() => setConfirmDeleteOpen(false)}
-        title="Delete your account?"
-        description="This action is permanent. All conversations, messages, comparisons, and profile data will be erased."
-      >
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setConfirmDeleteOpen(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            disabled={deleteAccountMutation.isPending}
-            onClick={() => deleteAccountMutation.mutate()}
-          >
-            {deleteAccountMutation.isPending ? "Deleting..." : "Confirm Delete"}
-          </Button>
-        </div>
-      </Dialog>
     </div>
   );
 };

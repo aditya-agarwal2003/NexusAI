@@ -4,11 +4,13 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
 import mongoose from "mongoose";
+import consentRouter from "./routes/consentRouter.js";
 import userRouter from "./routes/userRouter.js";
 import messageRouter from "./routes/messageRouter.js";
 import chatRouter from "./routes/chatRouter.js";
 import modelRouter from "./routes/modelRouter.js";
 import comparisonRouter from "./routes/comparisonRouter.js";
+import { csrfProtection } from "./middlewares/csrfProtection.js";
 import { apiLimiter } from "./middlewares/rateLimiters.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { isMockAIMode, hasOpenRouterKey } from "./config/openRouter.js";
@@ -36,6 +38,7 @@ export const createApp = () => {
   );
 
   const allowedOrigins = parseAllowedOrigins();
+  app.use(csrfProtection(allowedOrigins));
   app.use(
     cors({
       origin(origin, callback) {
@@ -73,6 +76,7 @@ export const createApp = () => {
   });
 
   app.use("/user", userRouter);
+  app.use("/consent", consentRouter);
   app.use("/msg", messageRouter);
   app.use("/chat", chatRouter);
   app.use("/models", modelRouter);

@@ -74,7 +74,7 @@ export const errorHandler = (err, req, res, next) => {
   }
 
   // Log only safe error metadata
-  console.error(`[Error] ${req.method} ${req.originalUrl}: ${err?.name || "Error"} - ${err?.message || "Unknown"}`);
+  console.error("[Error] Unhandled request failure", { method: req.method, status: 500 });
 
   return res.status(500).json({
     message: "Internal server error",

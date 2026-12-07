@@ -55,6 +55,7 @@ export const normalizeLocation = (location) => {
 
     if (
       text.length > 100 ||
+      !/\p{L}/u.test(text) ||
       !/^[\p{L}\p{M}\p{N} .,'’()-]+$/u.test(text)
     ) {
       return "";

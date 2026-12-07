@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useEffect, useRef } from "react";
 import { ArrowUp, Square, Globe } from "lucide-react";
 
@@ -6,6 +7,7 @@ export const ChatInput = ({
   onChange,
   onSend,
   onStop,
+  searchAllowed = false,
   searchMode = "auto",
   searchConsent = false,
   onSearchModeChange,
@@ -76,7 +78,7 @@ export const ChatInput = ({
               aria-label="Web search mode"
               value={searchConsent ? searchMode : "off"}
               onChange={(e) => onSearchModeChange?.(e.target.value)}
-              disabled={isStreaming || disabled}
+              disabled={isStreaming || disabled || !searchAllowed}
               className="cursor-pointer bg-transparent text-slate-700 outline-none dark:text-slate-200 dark:bg-slate-900"
             >
               <option value="auto">Auto Search</option>
@@ -87,7 +89,7 @@ export const ChatInput = ({
           <span className="text-[11px] text-slate-400">
             {searchConsent && searchMode !== "off"
               ? "Eligible queries may be sent to a search provider."
-              : "External search disabled"}
+              : searchAllowed ? "External search disabled" : <Link className="underline" to="/consent">Manage web search permission</Link>}
           </span>
         </div>
         <p className="mt-2 flex flex-wrap justify-between gap-x-3 text-[11px] text-slate-400 dark:text-slate-500">

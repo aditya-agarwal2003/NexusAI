@@ -1,7 +1,6 @@
 import { getLocationPreferences } from "./locationPreferences";
-import { useAuthStore } from "../store/useAuthStore";
 
-export const getClientRuntimeContext = () => {
+export const getClientRuntimeContext = (userId, grant) => {
   let timezone = null;
 
   try {
@@ -11,15 +10,14 @@ export const getClientRuntimeContext = () => {
     timezone = null;
   }
 
-  const user = useAuthStore.getState().user;
-  const userId = user?.id || user?._id;
-  const preferences = getLocationPreferences(userId);
+  const preferences = getLocationPreferences(userId, grant);
 
   return {
     timezone,
     location: preferences.enabled === true
       ? {
           enabled: true,
+          grant,
           city: preferences.city,
           country: preferences.country,
         }

@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import User from "../model/userSchema.js";
 import { AppError } from "../utils/errors.js";
 
-const authUserMiddleware = async (req, res, next) => {
+const authenticate = (allowPendingDeletion = false) => async (req, res, next) => {
   try {
     const token = req.cookies?.token;
 
@@ -33,7 +33,7 @@ const authUserMiddleware = async (req, res, next) => {
       });
     }
 
-    const existingUser = await User.findById(payload.id).select("-password");
+    const existingUser = await User.findById(payload.id).select("-password -consent.history").lean();
 
     if (!existingUser) {
       return res.status(401).json({
@@ -42,11 +42,17 @@ const authUserMiddleware = async (req, res, next) => {
       });
     }
 
+    if (existingUser.deletionRequestedAt && !allowPendingDeletion) {
+      throw new AppError("Account deletion is in progress.", 409, "ACCOUNT_DELETION_PENDING");
+    }
+
     req.user = existingUser;
+    req.authenticatedAt = payload.iat;
     return next();
   } catch (err) {
     return next(err);
   }
 };
 
-export default authUserMiddleware;
+export const authForDeletion = authenticate(true);
+export default authenticate();

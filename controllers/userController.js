@@ -5,9 +5,8 @@ import User from "../model/userSchema.js";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import { signupSchema, loginSchema, linkGoogleSchema, setPasswordSchema } from "../validators/userValidators.js";
-import Chat from "../model/chatSchema.js";
-import Message from "../model/messageSchema.js";
-import Comparison from "../model/comparisonSchema.js";
+import { z } from "zod";
+import { deleteAccountData, exportAccountData } from "../service/accountDataService.js";
 import { getCookieOptions, getClearCookieOptions } from "../utils/cookies.js";
 import { resetUsageIfNeeded } from "../utils/userUsage.js";
 import { AppError } from "../utils/errors.js";
@@ -33,6 +32,7 @@ const formatUser = (user) => ({
   hasPassword: user.authProvider !== "google",
   googleConnected: Boolean(user.googleId),
   emailVerified: Boolean(user.emailVerified),
+  deletionPending: Boolean(user.deletionRequestedAt),
 });
 
 export const signup = async (req, res, next) => {
@@ -153,27 +153,47 @@ export const profile = async (req, res, next) => {
   }
 };
 
-export const deleteAccount = async (req, res, next) => {
-  try {
-    const userId = req.user._id;
+const profileCorrection = z.object({
+  name: z.string().trim().min(3).max(100).regex(/^[^\p{C}]+$/u),
+}).strict();
 
-    await Promise.all([
-      Message.deleteMany({ userId }),
-      Chat.deleteMany({ userId }),
-      Comparison.deleteMany({ userId }),
-      User.deleteOne({ _id: userId }),
-    ]);
+export const correctProfile = async (req, res) => {
+  const input = profileCorrection.safeParse(req.body);
+  if (!input.success) throw new AppError("Enter a display name of 3 to 100 characters. Only the display name is editable here.", 400, "INVALID_PROFILE");
 
-    res.clearCookie("token", getClearCookieOptions());
+  const user = await User.findOneAndUpdate(
+    { _id: req.user._id, deletionRequestedAt: { $exists: false } },
+    { $set: { name: input.data.name } },
+    { returnDocument: "after", runValidators: true }
+  ).select("-password -consent.history");
 
-    return res.status(200).json({
-      message: "Account deleted successfully",
-    });
-  } catch (err) {
-    return next(err);
-  }
+  if (!user) throw new AppError("Account deletion is in progress.", 409, "ACCOUNT_DELETION_PENDING");
+  res.set("Cache-Control", "no-store").json({ user: formatUser(user) });
 };
 
+export const exportPersonalData = async (req, res) => {
+  const json = await exportAccountData(req.user._id);
+  res.attachment("nexusai-personal-data.json").type("application/json").send(json);
+};
+
+export const deleteAccount = async (req, res) => {
+  if (!req.is("application/json") || req.body?.confirmation !== "DELETE") {
+    throw new AppError("Type DELETE to confirm permanent account deletion.", 400, "DELETE_CONFIRMATION_REQUIRED");
+  }
+  const age = Math.floor(Date.now() / 1000) - req.authenticatedAt;
+  if (!Number.isFinite(age) || age < 0 || age > 5 * 60) {
+    throw new AppError("Sign in again to confirm your identity before deleting your account.", 403, "RECENT_AUTH_REQUIRED");
+  }
+
+  try {
+    await deleteAccountData(req.user._id);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError("Account deletion could not be completed. Please retry deletion.", 503, "ACCOUNT_DELETION_INCOMPLETE");
+  }
+  res.clearCookie("token", getClearCookieOptions());
+  res.status(200).json({ message: "Account deleted successfully" });
+};
 
 export const googleLogin = async (req, res, next) => {
   try {

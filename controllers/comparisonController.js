@@ -9,7 +9,7 @@ import {
   releaseUserQuotaReservation,
 } from "../utils/userUsage.js";
 
-const runModelSide = async ({ modelInfo, prompt }) => {
+const runModelSide = async ({ modelInfo, prompt, providerRoutingContext }) => {
   const start = performance.now();
   let ttftMs = null;
 
@@ -25,6 +25,7 @@ const runModelSide = async ({ modelInfo, prompt }) => {
       result = await streamAIResponse({
         model: modelInfo.id,
         messages,
+        providerRoutingContext,
         onTTFT: (ms) => {
           ttftMs = ms;
         },
@@ -32,7 +33,7 @@ const runModelSide = async ({ modelInfo, prompt }) => {
     } catch (streamErr) {
       // If streaming isn't supported by a custom test mock without .stream, fallback to generate
       if (streamErr?.name === "TypeError") {
-        result = await generateAIResponse({ model: modelInfo.id, messages });
+        result = await generateAIResponse({ model: modelInfo.id, messages, providerRoutingContext });
       } else {
         throw streamErr;
       }
@@ -104,8 +105,8 @@ export const runComparison = async (req, res, next) => {
     const trimmedPrompt = prompt.trim();
 
     const [resultA, resultB] = await Promise.all([
-      runModelSide({ modelInfo: infoA, prompt: trimmedPrompt }),
-      runModelSide({ modelInfo: infoB, prompt: trimmedPrompt }),
+      runModelSide({ modelInfo: infoA, prompt: trimmedPrompt, providerRoutingContext: req.providerRoutingContext }),
+      runModelSide({ modelInfo: infoB, prompt: trimmedPrompt, providerRoutingContext: req.providerRoutingContext }),
     ]);
 
     const totalTokens =

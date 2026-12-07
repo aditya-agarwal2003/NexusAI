@@ -1,3 +1,4 @@
+import { PolicyLinks } from "./PolicyLinks";
 import React from "react";
 import { Moon, Sun } from "lucide-react";
 import { Brand } from "./Brand";
@@ -39,6 +40,7 @@ export function AuthLayout({ title, description, children }) {
           <div className="auth-form">
             <h1 className="display-heading">{title}</h1>
             <p className="auth-description">{description}</p>
+            <PolicyLinks className="mb-5" />
             {children}
           </div>
         </section>

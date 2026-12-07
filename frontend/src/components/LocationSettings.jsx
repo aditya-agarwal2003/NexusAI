@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import React, { useState } from "react";
 import { MapPin, LocateFixed, Clock } from "lucide-react";
 import { Button } from "./ui/Button";
@@ -9,9 +10,9 @@ import {
 } from "../lib/locationPreferences";
 import { getClientRuntimeContext } from "../lib/runtimeContext";
 
-export default function LocationSettings({ userId }) {
+export default function LocationSettings({ userId, grant }) {
   const [location, setLocation] = useState(
-    () => getLocationPreferences(userId)
+    () => getLocationPreferences(userId, grant)
   );
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -19,7 +20,7 @@ export default function LocationSettings({ userId }) {
   const timezone = getClientRuntimeContext().timezone;
 
   const save = (data) => {
-    if (!userId || !saveLocationPreferences(userId, data)) {
+    if (!userId || !grant || !saveLocationPreferences(userId, { ...data, grant })) {
       setMessage("Unable to save location preferences.");
       return;
     }
@@ -39,7 +40,7 @@ export default function LocationSettings({ userId }) {
     setMessage("");
 
     try {
-      const result = await detectBrowserLocation();
+      const result = await detectBrowserLocation(grant);
 
       save({
         enabled: true,
@@ -94,10 +95,12 @@ export default function LocationSettings({ userId }) {
         Location awareness: {location.enabled ? "Enabled" : "Disabled"}
       </p>
 
+      {!grant && <Link to="/consent" className="block text-sm underline">Manage location permission</Link>}
+
       <Button
         variant="outline"
         onClick={detect}
-        disabled={loading || !userId}
+        disabled={loading || !userId || !grant}
       >
         <LocateFixed className="h-4 w-4" />
         {loading ? "Detecting location..." : "Detect my location"}
@@ -109,7 +112,7 @@ export default function LocationSettings({ userId }) {
           <input
             className={inputClass}
             value={location.country}
-            disabled={loading}
+            disabled={loading || !grant}
             maxLength={100}
             placeholder="India"
             onChange={(e) =>
@@ -126,7 +129,7 @@ export default function LocationSettings({ userId }) {
           <input
             className={inputClass}
             value={location.city}
-            disabled={loading}
+            disabled={loading || !grant}
             maxLength={100}
             placeholder="New Delhi"
             onChange={(e) =>
@@ -142,7 +145,7 @@ export default function LocationSettings({ userId }) {
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
-          disabled={loading || !userId || !location.country.trim()}
+          disabled={loading || !userId || !grant || !location.country.trim()}
           onClick={() =>
             save({
               enabled: true,
@@ -159,7 +162,7 @@ export default function LocationSettings({ userId }) {
           disabled={loading || !userId}
           onClick={disable}
         >
-          Disable location
+          Clear saved location on this browser
         </Button>
       </div>
 
@@ -173,8 +176,7 @@ export default function LocationSettings({ userId }) {
         Location awareness is optional. Ola Maps processes coordinates
         during detection. Your city and country are saved in this browser
         for your account. When enabled, approximate location may be shared
-        with AI providers and relevant web searches. You can disable
-        location awareness at any time. Previously generated chat messages
+        with AI providers and relevant web searches. You can withdraw location permission in your privacy settings. Previously generated chat messages
         may still contain location information.
       </p>
     </section>

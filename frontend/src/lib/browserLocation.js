@@ -1,6 +1,6 @@
 import { api } from "./api";
 
-export const detectBrowserLocation = async () => {
+export const detectBrowserLocation = async (grant) => {
   if (!navigator.geolocation) {
     throw new Error("Location detection is not supported by this browser.");
   }
@@ -34,6 +34,7 @@ export const detectBrowserLocation = async () => {
   const result = await api.reverseGeocode({
     latitude: position.coords.latitude,
     longitude: position.coords.longitude,
+    grant,
   });
 
   if (result?.status !== "success" || !result.location) {

@@ -1,4 +1,6 @@
+import { trackAccountWork } from "../service/accountWork.js";
 import express from "express";
+import { requireConsent } from "../middlewares/requireConsent.js";
 import authUserMiddleware from "../middlewares/authUserMiddleware.js";
 import { aiLimiter } from "../middlewares/rateLimiters.js";
 import {
@@ -10,11 +12,11 @@ import {
 
 const comparisonRouter = express.Router();
 
-comparisonRouter.use(authUserMiddleware);
+comparisonRouter.use(authUserMiddleware, requireConsent);
 
-comparisonRouter.post("/", aiLimiter, runComparison);
+comparisonRouter.post("/", aiLimiter, trackAccountWork(runComparison));
 comparisonRouter.get("/history", getComparisonHistory);
-comparisonRouter.patch("/:comparisonId/vote", voteComparison);
-comparisonRouter.delete("/:comparisonId", deleteComparison);
+comparisonRouter.patch("/:comparisonId/vote", trackAccountWork(voteComparison));
+comparisonRouter.delete("/:comparisonId", trackAccountWork(deleteComparison));
 
 export default comparisonRouter;

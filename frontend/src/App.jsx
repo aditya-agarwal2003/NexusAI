@@ -1,6 +1,6 @@
 import React, { useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "./store/useAuthStore";
 import { useUIStore } from "./store/useUIStore";
 const LoginPage = lazy(() => import("./pages/LoginPage").then(module => ({ default: module.LoginPage })));
@@ -8,6 +8,10 @@ const SignupPage = lazy(() => import("./pages/SignupPage").then(module => ({ def
 const WorkspacePage = lazy(() => import("./pages/WorkspacePage").then(module => ({ default: module.WorkspacePage })));
 const ComparePage = lazy(() => import("./pages/ComparePage").then(module => ({ default: module.ComparePage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then(module => ({ default: module.SettingsPage })));
+import { useConsent } from "./lib/useConsent";
+import { ConsentPage } from "./pages/ConsentPage";
+const PrivacyPage = lazy(() => import("./pages/PolicyPages").then((module) => ({ default: module.PrivacyPage })));
+const TermsPage = lazy(() => import("./pages/PolicyPages").then((module) => ({ default: module.TermsPage })));
 import { ToastContainer } from "./components/ui/ToastContainer";
 
 const queryClient = new QueryClient({
@@ -28,12 +32,20 @@ const FullScreenLoader = () => (
   </div>
 );
 
-const ProtectedRoute = ({ children }) => {
+const ProtectedRoute = ({ children, consentRequired = true }) => {
   const user = useAuthStore((s) => s.user);
   const isCheckingAuth = useAuthStore((s) => s.isCheckingAuth);
 
+  const consent = useConsent();
+
   if (isCheckingAuth) return <FullScreenLoader />;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.deletionPending && consentRequired) return <Navigate to="/settings" replace />;
+  if (consentRequired && !consent.data) {
+    if (consent.isError) return <Navigate to="/consent" replace />;
+    return <FullScreenLoader />;
+  }
+  if (consentRequired && !consent.data.coreAccepted) return <Navigate to="/consent" replace />;
   return children;
 };
 
@@ -48,6 +60,13 @@ const PublicOnlyRoute = ({ children }) => {
 
 export const AppRoutes = () => {
   const checkAuth = useAuthStore((s) => s.checkAuth);
+  const cache = useQueryClient();
+
+  useEffect(() => {
+    const refresh = () => cache.invalidateQueries({ queryKey: ["consent"] });
+    window.addEventListener("nexusai-consent-refresh", refresh);
+    return () => window.removeEventListener("nexusai-consent-refresh", refresh);
+  }, [cache]);
 
   useEffect(() => {
     const path = window.location.pathname;
@@ -134,11 +153,14 @@ export const AppRoutes = () => {
       <Route
         path="/settings"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute consentRequired={false}>
             <SettingsPage />
           </ProtectedRoute>
         }
       />
+      <Route path="/consent" element={<ProtectedRoute consentRequired={false}><ConsentPage /></ProtectedRoute>} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>

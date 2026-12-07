@@ -1,3 +1,5 @@
+import { useConsent } from "../lib/useConsent";
+import { getClientRuntimeContext } from "../lib/runtimeContext";
 import {
   getSearchPreferences,
   saveSearchPreferences,
@@ -39,46 +41,41 @@ export const WorkspacePage = () => {
   const [input, setInput] = useState("");
   const userId = user?.id || user?._id || null;
 
+  const { data: consent } = useConsent();
+  const searchGrant = consent?.optional.web_search;
+  const locationGrant = consent?.optional.location_awareness;
+
   const [searchPreferences, setSearchPreferences] = useState(() => ({
     ownerId: userId,
-    ...getSearchPreferences(userId),
+    grant: searchGrant,
+    ...getSearchPreferences(userId, searchGrant),
   }));
 
-  const searchMode = searchPreferences.ownerId === userId
-    ? searchPreferences.mode
-    : "off";
-
-  const searchConsent = Boolean(
-    userId &&
-    searchPreferences.ownerId === userId &&
-    searchPreferences.consent
-  );
+  const preferencesMatch = searchPreferences.ownerId === userId && searchPreferences.grant === searchGrant;
+  const searchMode = preferencesMatch ? searchPreferences.mode : "off";
+  const searchConsent = Boolean(searchGrant && userId && preferencesMatch && searchPreferences.consent);
 
   const [searchStatus, setSearchStatus] = useState("");
 
   useEffect(() => {
     setSearchPreferences({
       ownerId: userId,
-      ...getSearchPreferences(userId),
+      grant: searchGrant,
+      ...getSearchPreferences(userId, searchGrant),
     });
-  }, [userId]);
+  }, [userId, searchGrant]);
 
   const handleSearchMode = (mode) => {
     if (!userId || !["auto", "always", "off"].includes(mode)) {
       return;
     }
 
-    if (mode !== "off" && !searchConsent) {
-      const accepted = window.confirm(
-        "Enable web search? Eligible questions and relevant enabled location information may be shared with an external search provider. Avoid sharing sensitive information. You can disable search at any time."
-      );
-
-      if (!accepted) return;
-    }
+    if (!searchGrant) return;
 
     const nextPreferences = {
       mode,
       consent: mode !== "off",
+      grant: searchGrant,
     };
 
     setSearchPreferences({
@@ -147,6 +144,8 @@ export const WorkspacePage = () => {
       model: selectedModel,
       searchMode,
       searchConsent,
+      searchGrant,
+      runtimeContext: getClientRuntimeContext(userId, locationGrant),
     }),
     onSuccess: (res) => {
       setMessages((prev) => {
@@ -204,6 +203,8 @@ export const WorkspacePage = () => {
         clientRequestId,
         searchMode,
         searchConsent,
+        searchGrant,
+        runtimeContext: getClientRuntimeContext(userId, locationGrant),
         signal: controller.signal,
         onEvent: (event, data) => {
           if (event === "chat") {
@@ -352,6 +353,7 @@ export const WorkspacePage = () => {
           onChange={setInput}
           onSend={() => sendPrompt()}
           onStop={handleStop}
+          searchAllowed={Boolean(searchGrant)}
           searchMode={searchMode}
           searchConsent={searchConsent}
           onSearchModeChange={handleSearchMode}

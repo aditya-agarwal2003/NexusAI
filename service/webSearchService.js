@@ -79,6 +79,7 @@ export const searchWeb = async ({
   oldMessages = [],
   signal,
   onStatus,
+  providerRoutingContext,
 } = {}) => {
   const decision = decideWebSearch({
     query,
@@ -158,6 +159,7 @@ export const searchWeb = async ({
             context: followUpContext,
             signal,
             onUsage,
+            providerRoutingContext,
           });
 
           if (plan.shouldSearch && plan.query) {
@@ -178,6 +180,7 @@ export const searchWeb = async ({
             query: effectiveQuery,
             signal,
             onUsage,
+            providerRoutingContext,
           });
         }
       } finally {

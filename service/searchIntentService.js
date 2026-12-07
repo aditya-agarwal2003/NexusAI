@@ -4,6 +4,7 @@ export const classifySearchIntent = async ({
   query,
   signal,
   onUsage,
+  providerRoutingContext,
 }) => {
   if (typeof query !== "string" || !query.trim()) {
     return false;
@@ -11,6 +12,7 @@ export const classifySearchIntent = async ({
 
   try {
     const result = await generateAIResponse({
+      providerRoutingContext,
       model: "openrouter/free",
       maxTokens: 256,
       timeoutMs: 8000,

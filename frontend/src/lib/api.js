@@ -12,10 +12,17 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, options = {}) {
+const refreshConsent = (code) => {
+  if (["CONSENT_REQUIRED", "AGE_INELIGIBLE", "LOCATION_CONSENT_REQUIRED"].includes(code)) {
+    window.dispatchEvent(new Event("nexusai-consent-refresh"));
+  }
+};
+
+async function request(path, options = {}, download = false) {
   const url = `${API_BASE}${path}`;
   const headers = {
     ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.method && !["GET", "HEAD"].includes(options.method) ? { "X-Requested-With": "NexusAI" } : {}),
     ...options.headers,
   };
 
@@ -25,11 +32,14 @@ async function request(path, options = {}) {
     credentials: "include",
   });
 
+  if (res.ok && download) return res.blob();
+
   const contentType = res.headers.get("content-type") || "";
   const isJson = contentType.includes("application/json");
   const data = isJson ? await res.json().catch(() => ({})) : {};
 
   if (!res.ok) {
+    refreshConsent(data?.code);
     throw new ApiError(
       data?.message || data?.messages || `Request failed (${res.status})`,
       res.status,
@@ -42,13 +52,14 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  reverseGeocode: ({ latitude, longitude }) =>
+  reverseGeocode: ({ latitude, longitude, grant }) =>
     request("/user/location/reverse", {
       method: "POST",
       body: JSON.stringify({
         latitude,
         longitude,
         consent: true,
+        grant,
       }),
     }),
 
@@ -84,7 +95,13 @@ export const api = {
 
   logout: () => request("/user/logout", { method: "POST" }),
   getProfile: () => request("/user/profile"),
-  deleteAccount: () => request("/user/delete", { method: "DELETE" }),
+  correctProfile: (name) => request("/user/profile", { method: "PATCH", body: JSON.stringify({ name }) }),
+  exportPersonalData: () => request("/user/export", {}, true),
+  deleteAccount: (confirmation) => request("/user/delete", { method: "DELETE", body: JSON.stringify({ confirmation }) }),
+
+  getConsent: () => request("/consent"),
+  acceptConsent: (payload) => request("/consent/accept", { method: "POST", body: JSON.stringify(payload) }),
+  withdrawConsent: (payload) => request("/consent/withdraw", { method: "POST", body: JSON.stringify(payload) }),
 
   // Models
   getModels: (refresh = false) => request(`/models${refresh ? "?refresh=true" : ""}`),
@@ -104,7 +121,7 @@ export const api = {
 
   // Messages
   getMessages: (chatId) => request(`/msg/${chatId}`),
-  sendMessage: ({ chatId, content, model, clientRequestId, searchMode = "auto", searchConsent = false }) => {
+  sendMessage: ({ chatId, content, model, clientRequestId, searchMode = "auto", searchConsent = false, searchGrant, runtimeContext = getClientRuntimeContext() }) => {
     const path = chatId ? `/msg/${chatId}` : "/msg";
     return request(path, {
       method: "POST",
@@ -114,25 +131,27 @@ export const api = {
         clientRequestId,
         searchMode,
         searchConsent,
-        runtimeContext: getClientRuntimeContext(),
+        searchGrant,
+        runtimeContext,
       }),
     });
   },
-  regenerateMessage: (chatId, { model, searchMode = "auto", searchConsent = false } = {}) =>
+  regenerateMessage: (chatId, { model, searchMode = "auto", searchConsent = false, searchGrant, runtimeContext = getClientRuntimeContext() } = {}) =>
     request(`/msg/${chatId}/regenerate`, {
       method: "POST",
       body: JSON.stringify({
       model,
       searchMode,
       searchConsent,
-      runtimeContext: getClientRuntimeContext(),
+      searchGrant,
+      runtimeContext,
     }),
     }),
 
   /**
    * Streams assistant response over SSE using fetch + ReadableStream.
    */
-  async streamMessage({ chatId, content, model, clientRequestId, signal, onEvent, searchMode = "auto", searchConsent = false }) {
+  async streamMessage({ chatId, content, model, clientRequestId, signal, onEvent, searchMode = "auto", searchConsent = false, searchGrant, runtimeContext = getClientRuntimeContext() }) {
     const path = chatId ? `/msg/${chatId}/stream` : "/msg/stream";
     const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
@@ -145,12 +164,14 @@ export const api = {
         clientRequestId,
         searchMode,
         searchConsent,
-        runtimeContext: getClientRuntimeContext(),
+        searchGrant,
+        runtimeContext,
       }),
     });
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
+      refreshConsent(data?.code);
       throw new ApiError(
         data?.message || `Streaming request failed (${res.status})`,
         res.status,

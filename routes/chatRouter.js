@@ -1,4 +1,6 @@
+import { trackAccountWork } from "../service/accountWork.js";
 import express from "express";
+import { requireConsent } from "../middlewares/requireConsent.js";
 import authUserMiddleware from "../middlewares/authUserMiddleware.js";
 import {
   getRecentChat,
@@ -11,13 +13,13 @@ import {
 
 const chatRouter = express.Router();
 
-chatRouter.use(authUserMiddleware);
+chatRouter.use(authUserMiddleware, requireConsent);
 
-chatRouter.post("/createChat", createChat);
+chatRouter.post("/createChat", trackAccountWork(createChat));
 chatRouter.get("/getRecentChat", getRecentChat);
 chatRouter.get("/:chatId/memory", getChatMemory);
 chatRouter.get("/:chatId", getSingleChat);
-chatRouter.patch("/:chatId", renameChat);
-chatRouter.delete("/:chatId", deleteChat);
+chatRouter.patch("/:chatId", trackAccountWork(renameChat));
+chatRouter.delete("/:chatId", trackAccountWork(deleteChat));
 
 export default chatRouter;

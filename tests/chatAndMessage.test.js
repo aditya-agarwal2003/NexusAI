@@ -5,6 +5,7 @@ import Message from "../model/messageSchema.js";
 import { setAIProvider, resetAIProvider } from "../service/openRouterService.js";
 import { AppError } from "../utils/errors.js";
 import "./setup.js";
+import { establishConsent } from "./consentFixtures.js";
 
 const app = createApp();
 
@@ -15,6 +16,7 @@ const createAuthenticatedAgent = async (email = "user1@example.com") => {
     email,
     password: "Password@123",
   });
+  await establishConsent(agent);
   return agent;
 };
 
@@ -63,7 +65,7 @@ describe("Health, Models, Chats & Messages", () => {
     expect((await agentB.get(`/chat/${chatId}`)).status).toBe(404);
     expect((await agentB.patch(`/chat/${chatId}`).send({ topic: "Hacked" })).status).toBe(404);
     expect((await agentB.get(`/msg/${chatId}`)).status).toBe(404);
-    expect((await agentB.delete(`/chat/${chatId}`)).status).toBe(404);
+    expect((await agentB.delete(`/chat/${chatId}`).set("X-Requested-With", "NexusAI")).status).toBe(404);
   });
 
   it("sends messages, deduplicates clientRequestId, renames, regenerates, and deletes chat+messages", async () => {
@@ -103,7 +105,7 @@ describe("Health, Models, Chats & Messages", () => {
     expect(allMsgs.length).toBe(2);
 
     // Delete chat deletes its messages
-    const delRes = await agent.delete(`/chat/${chatId}`);
+    const delRes = await agent.delete(`/chat/${chatId}`).set("X-Requested-With", "NexusAI");
     expect(delRes.status).toBe(200);
     expect(await Message.countDocuments({ chatId })).toBe(0);
   });

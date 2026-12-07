@@ -1,4 +1,6 @@
+import { trackAccountWork } from "../service/accountWork.js";
 import express from "express";
+import { requireConsent } from "../middlewares/requireConsent.js";
 import authUserMiddleware from "../middlewares/authUserMiddleware.js";
 import { aiLimiter } from "../middlewares/rateLimiters.js";
 import {
@@ -10,13 +12,13 @@ import {
 
 const messageRouter = express.Router();
 
-messageRouter.use(authUserMiddleware);
+messageRouter.use(authUserMiddleware, requireConsent);
 
-messageRouter.post("/", aiLimiter, sendMessage);
-messageRouter.post("/stream", aiLimiter, streamMessage);
+messageRouter.post("/", aiLimiter, trackAccountWork(sendMessage));
+messageRouter.post("/stream", aiLimiter, trackAccountWork(streamMessage));
 messageRouter.get("/:chatId", getMessage);
-messageRouter.post("/:chatId", aiLimiter, sendMessage);
-messageRouter.post("/:chatId/stream", aiLimiter, streamMessage);
-messageRouter.post("/:chatId/regenerate", aiLimiter, regenerateMessage);
+messageRouter.post("/:chatId", aiLimiter, trackAccountWork(sendMessage));
+messageRouter.post("/:chatId/stream", aiLimiter, trackAccountWork(streamMessage));
+messageRouter.post("/:chatId/regenerate", aiLimiter, trackAccountWork(regenerateMessage));
 
 export default messageRouter;

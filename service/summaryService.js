@@ -1,3 +1,7 @@
+import { runAccountWork } from "./accountWork.js";
+import { createProviderRoutingContext, routingConsentFields } from "./providerRouting.js";
+import User from "../model/userSchema.js";
+import { getConsentStatus } from "./consentService.js";
 import Chat from "../model/chatSchema.js";
 import Message from "../model/messageSchema.js";
 import { generateAIResponse } from "./openRouterService.js";
@@ -12,6 +16,12 @@ const SUMMARY_CHUNK_SIZE = Number(process.env.SUMMARY_CHUNK_SIZE) || 20;
  * concurrent duplicate summarizations.
  */
 export const updateSummaryIfNeeded = async (chatId) => {
+  const owner = await Chat.findById(chatId).select("userId").lean();
+  if (!owner) return;
+  return runAccountWork(owner.userId, () => updateSummary(chatId));
+};
+
+async function updateSummary(chatId) {
   // Atomically acquire lock only if not already summarizing
   const chat = await Chat.findOneAndUpdate(
     {
@@ -61,7 +71,13 @@ export const updateSummaryIfNeeded = async (chatId) => {
       },
     ];
 
+    const user = await User.findOne({ _id: chat.userId, deletionRequestedAt: { $exists: false } })
+      .select(routingConsentFields).lean();
+    const status = getConsentStatus(user);
+    if (!status.coreAccepted) return;
+
     const { aiReply, usage } = await generateAIResponse({
+      providerRoutingContext: createProviderRoutingContext(user, status),
       model: chat.model,
       messages: summaryMessages,
       maxTokens: 600,
@@ -80,11 +96,11 @@ export const updateSummaryIfNeeded = async (chatId) => {
 
     await addChatTokenUsage(chat._id, usage);
     await addUserTokenUsage(chat.userId, usage.totalTokens);
-  } catch (err) {
+  } catch {
     // Record safe failure state for recovery on a future turn; never crash caller
     await Chat.findByIdAndUpdate(chatId, {
       $set: {
-        summaryError: err?.message ? String(err.message).slice(0, 160) : "Summary update failed",
+        summaryError: "Summary update failed",
       },
     }).catch(() => {});
   } finally {
@@ -92,4 +108,4 @@ export const updateSummaryIfNeeded = async (chatId) => {
       $set: { isSummarizing: false },
     }).catch(() => {});
   }
-};
+}

@@ -3,6 +3,7 @@ import request from "supertest";
 import { createApp } from "../app.js";
 import User from "../model/userSchema.js";
 import "./setup.js";
+import { establishConsent } from "./consentFixtures.js";
 
 const app = createApp();
 
@@ -13,6 +14,7 @@ const createAuthedAgent = async (email) => {
     email,
     password: "Password@123",
   });
+  await establishConsent(agent);
   return agent;
 };
 
@@ -40,13 +42,13 @@ describe("Security Audit Regression Tests", () => {
     expect((await agentB.get(`/chat/${chatId}`)).status).toBe(404);
     expect((await agentB.get(`/chat/${chatId}/memory`)).status).toBe(404);
     expect((await agentB.patch(`/chat/${chatId}`).send({ topic: "Pwned" })).status).toBe(404);
-    expect((await agentB.delete(`/chat/${chatId}`)).status).toBe(404);
+    expect((await agentB.delete(`/chat/${chatId}`).set("X-Requested-With", "NexusAI")).status).toBe(404);
     expect((await agentB.get(`/msg/${chatId}`)).status).toBe(404);
     expect((await agentB.post(`/msg/${chatId}`).send({ content: "Inject" })).status).toBe(404);
     expect((await agentB.post(`/msg/${chatId}/stream`).send({ content: "Inject" })).status).toBe(404);
     expect((await agentB.post(`/msg/${chatId}/regenerate`).send({})).status).toBe(404);
     expect((await agentB.patch(`/compare/${cmpId}/vote`).send({ preferredSide: "A" })).status).toBe(404);
-    expect((await agentB.delete(`/compare/${cmpId}`)).status).toBe(404);
+    expect((await agentB.delete(`/compare/${cmpId}`).set("X-Requested-With", "NexusAI")).status).toBe(404);
   });
 
   it("rejects NoSQL operator objects in login and signup", async () => {

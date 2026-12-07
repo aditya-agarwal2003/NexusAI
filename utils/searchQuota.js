@@ -1,5 +1,11 @@
 import SearchUsage from "../model/searchUsageSchema.js";
 
+export const userSearchUsageFilter = (userId) => {
+  const id = String(userId);
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw new TypeError("Invalid account ID");
+  return { _id: { $regex: `^user:${id}:\\d{4}-\\d{2}-\\d{2}$` } };
+};
+
 const readLimit = (value, fallback, maximum) => {
   const parsed = Number(value);
 

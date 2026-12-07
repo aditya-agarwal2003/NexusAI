@@ -104,6 +104,11 @@ function applyUpdate(doc, update = {}) {
       setByPath(doc, k, clone(v));
     }
   }
+  if (update.$push) {
+    for (const [key, value] of Object.entries(update.$push)) {
+      setByPath(doc, key, [...(getByPath(doc, key) || []), clone(value)]);
+    }
+  }
   if (update.$inc) {
     for (const [k, v] of Object.entries(update.$inc)) {
       const cur = Number(getByPath(doc, k) || 0);
@@ -132,11 +137,19 @@ function makeDocInstance(store, Model, rawData) {
 function makeQuery(store, Model, initialResults, isSingle = false) {
   let results = initialResults;
   let selectFields = null;
+  let lean = false;
 
   const query = {
     select(fields) {
       selectFields = fields;
       return query;
+    },
+    lean() {
+      lean = true;
+      return query;
+    },
+    async *cursor() {
+      for (const result of results) yield clone(result);
     },
     sort(sortObj) {
       const [[field, dir]] = Object.entries(sortObj);
@@ -161,7 +174,7 @@ function makeQuery(store, Model, initialResults, isSingle = false) {
       try {
         const applySelect = (doc) => {
           if (!doc) return null;
-          const inst = makeDocInstance(store, Model, doc);
+          const inst = lean ? clone(doc) : makeDocInstance(store, Model, doc);
           if (selectFields && selectFields.includes("-password")) {
             inst.password = undefined;
           }
@@ -238,8 +251,12 @@ export function attachInMemoryModel(Model) {
     return makeDocInstance(store, Model, removed);
   };
 
-  Model.updateOne = async (filter = {}, update = {}) => {
+  Model.updateOne = async (filter = {}, update = {}, options = {}) => {
     const idx = store.findIndex((d) => matchesFilter(d, filter));
+    if (idx === -1 && options.upsert) {
+      const inserted = await Model.create({ ...filter, ...update.$setOnInsert });
+      return { matchedCount: 0, modifiedCount: 0, upsertedId: inserted._id };
+    }
     if (idx === -1) return { matchedCount: 0, modifiedCount: 0 };
     applyUpdate(store[idx], update);
     return { matchedCount: 1, modifiedCount: 1 };

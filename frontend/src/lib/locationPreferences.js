@@ -1,4 +1,4 @@
-const STORAGE_PREFIX = "nexusai:location:v1:";
+const STORAGE_PREFIX = "nexusai:location:v2:";
 
 const emptyPreferences = () => ({
   enabled: false,
@@ -11,15 +11,15 @@ const cleanText = (value) =>
     ? value.trim().slice(0, 100)
     : "";
 
-export const getLocationPreferences = (userId) => {
-  if (!userId) return emptyPreferences();
+export const getLocationPreferences = (userId, grant) => {
+  if (!userId || !grant) return emptyPreferences();
 
   try {
     const stored = JSON.parse(
       localStorage.getItem(STORAGE_PREFIX + userId) || "null"
     );
 
-    if (stored?.enabled !== true) {
+    if (stored?.enabled !== true || stored.grant !== grant) {
       return emptyPreferences();
     }
 
@@ -39,11 +39,13 @@ export const saveLocationPreferences = (userId, preferences) => {
   try {
     if (preferences?.enabled !== true) {
       localStorage.removeItem(STORAGE_PREFIX + userId);
+      localStorage.removeItem("nexusai:location:v1:" + userId);
       return true;
     }
 
     const data = {
       enabled: true,
+      grant: preferences.grant,
       country: cleanText(preferences.country),
       city: cleanText(preferences.city),
     };

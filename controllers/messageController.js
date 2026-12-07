@@ -1,3 +1,4 @@
+import { getConsentedLocation, hasConsentedSearch } from "../service/consentService.js";
 import { resolveLocationQuery } from "../service/locationIntentService.js";
 import { resolveDateTimeQuery } from "../service/dateTimeService.js";
 import { searchWeb } from "../service/webSearchService.js";
@@ -194,23 +195,25 @@ export const sendMessage = async (req, res, next) => {
       .sort({ createdAt: 1 })
       .skip(chat.summarizedTillMessageNumber || 0);
 
+    const location = getConsentedLocation(req);
     const directDateTime = resolveDateTimeQuery({
       query: trimmedContent,
       timezone: req.body?.runtimeContext?.timezone,
     }) || resolveLocationQuery({
       query: trimmedContent,
-      location: req.body?.runtimeContext?.location,
+      location,
     });
 
     const searchResult = directDateTime
       ? { status: "skipped", reason: "local_runtime_context", sources: [] }
       : await searchWeb({
+      providerRoutingContext: req.providerRoutingContext,
       query: trimmedContent,
       oldMessages: oldMessages,
       mode: searchMode,
-      consent: searchConsent === true,
+      consent: searchConsent === true && hasConsentedSearch(req),
       userId: req.user._id,
-      location: req.body?.runtimeContext?.location,
+      location,
     });
 
     const sources = getSearchSources(searchResult);
@@ -240,7 +243,7 @@ export const sendMessage = async (req, res, next) => {
       searchResult,
       runtimeContext: {
         timezone: req.body?.runtimeContext?.timezone,
-        location: req.body?.runtimeContext?.location,
+        location,
       },
     });
 
@@ -262,6 +265,7 @@ export const sendMessage = async (req, res, next) => {
           },
         }
       : await generateAIResponse({
+      providerRoutingContext: req.providerRoutingContext,
       model: chat.model,
       messages: messagesForAI,
     });
@@ -436,23 +440,25 @@ export const streamMessage = async (req, res, next) => {
 
 
 
+    const location = getConsentedLocation(req);
     const directDateTime = resolveDateTimeQuery({
       query: trimmedContent,
       timezone: req.body?.runtimeContext?.timezone,
     }) || resolveLocationQuery({
       query: trimmedContent,
-      location: req.body?.runtimeContext?.location,
+      location,
     });
 
     const searchResult = directDateTime
       ? { status: "skipped", reason: "local_runtime_context", sources: [] }
       : await searchWeb({
+      providerRoutingContext: req.providerRoutingContext,
       query: trimmedContent,
       oldMessages: oldMessages,
       mode: searchMode,
-      consent: searchConsent === true,
+      consent: searchConsent === true && hasConsentedSearch(req),
       userId: req.user._id,
-      location: req.body?.runtimeContext?.location,
+      location,
       signal: abortController.signal,
       onStatus: (status) => {
         writeSSE(res, "search", {
@@ -501,7 +507,7 @@ export const streamMessage = async (req, res, next) => {
       searchResult,
       runtimeContext: {
         timezone: req.body?.runtimeContext?.timezone,
-        location: req.body?.runtimeContext?.location,
+        location,
       },
     });
 
@@ -529,6 +535,7 @@ export const streamMessage = async (req, res, next) => {
           },
         }
       : await streamAIResponse({
+      providerRoutingContext: req.providerRoutingContext,
       model: chat.model,
       messages: messagesForAI,
       signal: abortController.signal,
@@ -723,23 +730,25 @@ export const regenerateMessage = async (req, res, next) => {
       .slice(chat.summarizedTillMessageNumber || 0)
       .filter((m) => String(m._id) !== String(lastUserMsg._id));
 
+    const location = getConsentedLocation(req);
     const directDateTime = resolveDateTimeQuery({
       query: lastUserMsg.content,
       timezone: req.body?.runtimeContext?.timezone,
     }) || resolveLocationQuery({
       query: lastUserMsg.content,
-      location: req.body?.runtimeContext?.location,
+      location,
     });
 
     const searchResult = directDateTime
       ? { status: "skipped", reason: "local_runtime_context", sources: [] }
       : await searchWeb({
+      providerRoutingContext: req.providerRoutingContext,
       query: lastUserMsg.content,
       oldMessages: historyBeforePrompt,
       mode: searchMode,
-      consent: searchConsent === true,
+      consent: searchConsent === true && hasConsentedSearch(req),
       userId: req.user._id,
-      location: req.body?.runtimeContext?.location,
+      location,
     });
 
     const sources = getSearchSources(searchResult);
@@ -768,7 +777,7 @@ export const regenerateMessage = async (req, res, next) => {
       searchResult,
       runtimeContext: {
         timezone: req.body?.runtimeContext?.timezone,
-        location: req.body?.runtimeContext?.location,
+        location,
       },
     });
 
@@ -790,6 +799,7 @@ export const regenerateMessage = async (req, res, next) => {
           },
         }
       : await generateAIResponse({
+      providerRoutingContext: req.providerRoutingContext,
       model: chat.model,
       messages: messagesForAI,
     });

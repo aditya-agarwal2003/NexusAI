@@ -55,3 +55,13 @@ export const locationLimiter = rateLimit({
     code: "RATE_LIMIT_LOCATION",
   },
 });
+
+export const exportLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: isTestEnv,
+  keyGenerator: (req) => `user:${req.user._id}`,
+  message: { code: "RATE_LIMIT_EXPORT", message: "Export limit reached. Please try again later." },
+});

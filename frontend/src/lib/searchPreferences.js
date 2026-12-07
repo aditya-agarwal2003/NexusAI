@@ -1,4 +1,4 @@
-const STORAGE_PREFIX = "nexusai:search:v1:";
+const STORAGE_PREFIX = "nexusai:search:v2:";
 const VALID_MODES = new Set(["auto", "always", "off"]);
 
 const defaultPreferences = () => ({
@@ -6,16 +6,18 @@ const defaultPreferences = () => ({
   consent: false,
 });
 
-export const getSearchPreferences = (userId) => {
-  if (!userId) return defaultPreferences();
+export const getSearchPreferences = (userId, grant) => {
+  if (!userId || !grant) return defaultPreferences();
 
   try {
     const saved = JSON.parse(
       localStorage.getItem(STORAGE_PREFIX + userId) || "null"
     );
 
+    if (!saved) return { mode: "auto", consent: true };
+
     if (
-      !saved ||
+      saved.grant !== grant ||
       !VALID_MODES.has(saved.mode) ||
       saved.mode === "off" ||
       saved.consent !== true
@@ -37,9 +39,8 @@ export const saveSearchPreferences = (userId, preferences) => {
 
   try {
     if (
-      preferences?.consent !== true ||
-      !VALID_MODES.has(preferences.mode) ||
-      preferences.mode === "off"
+      !preferences?.grant ||
+      !VALID_MODES.has(preferences.mode)
     ) {
       localStorage.removeItem(STORAGE_PREFIX + userId);
       return true;
@@ -49,10 +50,22 @@ export const saveSearchPreferences = (userId, preferences) => {
       STORAGE_PREFIX + userId,
       JSON.stringify({
         mode: preferences.mode,
-        consent: true,
+        consent: preferences.consent,
+        grant: preferences.grant,
       })
     );
 
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const clearSearchPreferences = (userId) => {
+  if (!userId) return false;
+  try {
+    localStorage.removeItem(STORAGE_PREFIX + userId);
+    localStorage.removeItem("nexusai:search:v1:" + userId);
     return true;
   } catch {
     return false;

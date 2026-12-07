@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { consentSchema } from "./consentSchema.js";
 // validate: rohit@gmail
 export const getDefaultTokenLimit = () => {
   const envLimit = Number(process.env.DAILY_TOKEN_LIMIT || process.env.TOKEN_LIMIT);
@@ -52,6 +53,10 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+
+  deletionRequestedAt: Date,
+
+  consent: { type: consentSchema, default: undefined },
 
   usage: {
     tokenUsed: {

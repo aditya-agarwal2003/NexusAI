@@ -71,7 +71,7 @@ describe("Auth & User Routes", () => {
     const agent = request.agent(app);
     await agent.post("/user/signup").send(validUser);
 
-    const logoutRes = await agent.post("/user/logout");
+    const logoutRes = await agent.post("/user/logout").set("X-Requested-With", "NexusAI");
     expect(logoutRes.status).toBe(200);
 
     const afterLogout = await agent.get("/user/profile");
@@ -83,7 +83,7 @@ describe("Auth & User Routes", () => {
     });
     expect(loginRes.status).toBe(200);
 
-    const deleteRes = await agent.delete("/user/delete");
+    const deleteRes = await agent.delete("/user/delete").send({ confirmation: "DELETE" });
     expect(deleteRes.status).toBe(200);
 
     const afterDelete = await agent.get("/user/profile");

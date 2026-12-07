@@ -11,7 +11,7 @@ NexusAI provides real-time SSE token streaming, stream cancellation, rolling con
 ```mermaid
 flowchart LR
   User["Browser (React + Vite + Tailwind)"] -->|"/api/* (Same-Origin Proxy / Credentials)"| API["Express 5 API Server"]
-  API -->|"Auth & Rate Limiting"| MW["JWT Cookie + Helmet + RateLimit"]
+  API -->|"Auth & Rate Limiting"| MW["JWT Cookie + CSRF + Consent + Helmet + RateLimit"]
   MW -->|"CRUD & Atomic Quotas"| DB[("MongoDB Atlas / Mongoose")]
   MW -->|"SSE Stream / Chat / Compare"| AI["OpenRouter API"]
   API -->|"Every 20 msgs (Locked)"| Sum["Summary Service"]
@@ -30,6 +30,49 @@ flowchart LR
 
 ---
 
+
+## Privacy, Consent & Data Protection
+
+NexusAI includes privacy-focused controls designed with the Indian data protection framework in mind.
+
+- **Google Authentication**: Sign in with Google, verified identity tokens, secure account linking, and password setup.
+- **Transparent Data Disclosure**: Users can review the account information collected and the purpose of processing before accessing AI services.
+- **Versioned Consent Management**: Persistent MongoDB consent records, server-generated timestamps, withdrawal history, and renewed consent following policy changes.
+- **Backend Consent Enforcement**: Protected AI endpoints require current authenticated consent.
+- **AI Privacy & Performance Mode**: Privacy-first provider routing using OpenRouter's `data_collection: "deny"` by default. Users may explicitly permit broader provider routing. Faster responses are not guaranteed.
+- **Independent Optional Permissions**: Web search, location awareness, and broader AI provider routing can be independently enabled or withdrawn.
+- **Personal Data Export**: Authenticated JSON export of account information, consent history, conversations, comparisons, and usage records, excluding internal authentication secrets.
+- **Profile Correction**: Server-validated display name updates.
+- **Account Deletion**: Recent authentication, typed confirmation, retryable cleanup, and removal of associated active account records.
+- **Public Legal Pages**: Privacy Policy and Terms of Service available without authentication.
+- **Age Eligibility**: Self-declared 18+ beta access.
+- **Grievance Contact**: Privacy-related requests can be submitted through the contact listed in the application.
+- **CSRF Protection**: Origin and request-format validation for cookie-authenticated mutation endpoints.
+
+Privacy Policy, Terms of Service, and core consent version: **1.1.0**.
+
+These features support data protection objectives but do not constitute legal certification or guaranteed zero data retention.
+
+---
+
+## Web Search & Runtime Intelligence
+
+- **Tavily Web Search**: Optional live web search with Auto, Always, and Off modes, source citations, and search quotas.
+- **Follow-up Search Planning**: Context-aware rewriting of eligible follow-up search queries.
+- **Location Awareness**: Optional Ola Maps reverse geocoding and account-specific approximate location preferences.
+- **Real-Time Date and Time**: Backend-generated date and time using validated browser timezones.
+- **Direct Location Engine**: Common location questions answered without AI generation tokens.
+- **Multilingual Support**: English, Hindi, Roman Hindi, and Hinglish instructions.
+- **Provider Reliability**: Bounded retries, timeout handling, empty-response recovery, and quota reconciliation.
+
+---
+
+## Live Application
+
+- Frontend: https://nexus-ai-sigma-sage.vercel.app
+- Backend health: https://nexusai-nivo.onrender.com/health
+
+
 ## MongoDB Schema Relationships
 
 ```mermaid
@@ -45,6 +88,10 @@ erDiagram
     number age
     string email
     string password
+    string googleId
+    string authProvider
+    boolean emailVerified
+    object consent
     object usage
   }
   CHAT {
@@ -159,7 +206,26 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 - `POST /user/login` — Authenticate user, sets HTTP-only `token` cookie.
 - `POST /user/logout` — Clears `token` cookie.
 - `GET /user/profile` — Returns authenticated user profile & quota usage.
-- `DELETE /user/delete` — Permanently deletes user, chats, messages, and comparisons.
+- `POST /user/google` — Google authentication.
+- `POST /user/auth-challenge` — Create a short-lived authentication challenge.
+- `POST /user/link-google` — Securely connect a Google account.
+- `POST /user/set-password` — Configure password authentication.
+- `PATCH /user/profile` — Correct the account display name.
+- `GET /user/export` — Download personal account data as JSON.
+- `DELETE /user/delete` — Delete the account and associated active records with recent authentication and explicit confirmation.
+- `POST /user/location/reverse` — Consent-controlled reverse geocoding.
+
+### Consent (`/consent`)
+- `GET /consent` — Retrieve current consent status and policy versions.
+- `POST /consent/accept` — Accept current consent purposes.
+- `POST /consent/withdraw` — Withdraw selected consent purposes.
+
+### Public Frontend Pages
+- `/privacy` — Privacy Policy.
+- `/terms` — Terms of Service.
+- `/consent` — Authenticated privacy and consent management.
+
+Protected AI endpoints require current core consent in addition to authentication.
 
 ### Models (`/models`)
 - `GET /models` — Lists available OpenRouter models (or mock models when `AI_PROVIDER_MODE=mock`).
@@ -187,6 +253,18 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 ---
 
 ## Testing
+
+Latest local verification:
+
+| Test suite | Passed |
+|---|---:|
+| Backend | 111 |
+| Frontend | 16 |
+| Total | 127 |
+| Production build | Passed |
+
+Tests cover authentication, Google account linking, consent enforcement, privacy routing, data export, account deletion, CSRF protection, cross-account isolation, streaming reliability, memory, quotas, and web search.
+
 
 ```bash
 # Backend integration tests
@@ -219,4 +297,10 @@ cd frontend && npm run build
 
 - In-memory model catalog cache (`15m` TTL) and in-memory `express-rate-limit` store are per-instance; multi-instance horizontal scaling should use a Redis store.
 - Summarization triggers every `SUMMARY_CHUNK_SIZE` (default `20`) messages asynchronously after the response is sent.
-- Optional future phases (file uploads, RAG, web search, tool calling) are intentionally omitted to keep the core platform focused and reliable.
+- Free AI provider availability, response quality, and latency can vary.
+- Privacy-first routing may reduce eligible provider availability.
+- Account deletion coordination and export rate limits are currently process-local.
+- Third-party data retention and backup deletion follow separate provider lifecycles.
+- Age eligibility is self-declared, not independently verified.
+- Independent legal review and operational data protection verification remain necessary.
+- Future improvements may include file uploads, RAG, native tool calling, and distributed coordination.

@@ -1,3 +1,5 @@
+import { CONSENT_PURPOSES } from "../config/privacy.js";
+import { requireConsent } from "../middlewares/requireConsent.js";
 import { reverseGeocode } from "../service/locationService.js";
 import express from "express";
 
@@ -7,15 +9,24 @@ import {
   profile,
   logout,
   deleteAccount,
+  correctProfile,
+  exportPersonalData,
   googleLogin,
   linkGoogle,
   setPassword,
   createAuthChallenge,
 } from "../controllers/userController.js";
 
-import authUserMiddleware from "../middlewares/authUserMiddleware.js";
-import { authLimiter, locationLimiter } from "../middlewares/rateLimiters.js";
+import authUserMiddleware, { authForDeletion } from "../middlewares/authUserMiddleware.js";
+import { authLimiter, exportLimiter, locationLimiter } from "../middlewares/rateLimiters.js";
 import { googleAuthSecurity } from "../middlewares/googleAuthSecurity.js";
+
+import { trackAccountWork } from "../service/accountWork.js";
+
+const noStore = (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+};
 
 const userRouter = express.Router();
 
@@ -35,7 +46,7 @@ userRouter.post(
   authLimiter,
   googleAuthSecurity,
   authUserMiddleware,
-  createAuthChallenge
+  trackAccountWork(createAuthChallenge)
 );
 
 userRouter.post(
@@ -43,7 +54,7 @@ userRouter.post(
   authLimiter,
   googleAuthSecurity,
   authUserMiddleware,
-  linkGoogle
+  trackAccountWork(linkGoogle)
 );
 
 userRouter.post(
@@ -51,21 +62,25 @@ userRouter.post(
   authLimiter,
   googleAuthSecurity,
   authUserMiddleware,
-  setPassword
+  trackAccountWork(setPassword)
 );
 
-userRouter.get("/profile", authUserMiddleware, profile);
-userRouter.delete("/delete", authUserMiddleware, deleteAccount);
+userRouter.get("/profile", noStore, authForDeletion, profile);
+userRouter.patch("/profile", noStore, authUserMiddleware, correctProfile);
+userRouter.get("/export", noStore, authUserMiddleware, exportLimiter, trackAccountWork(exportPersonalData));
+userRouter.delete("/delete", noStore, authForDeletion, deleteAccount);
 
 
 userRouter.post(
   "/location/reverse",
   authUserMiddleware,
+  requireConsent,
   locationLimiter,
-  async (req, res) => {
+  trackAccountWork(async (req, res) => {
     res.set("Cache-Control", "no-store");
 
-    if (req.body?.consent !== true) {
+    if (req.body?.consent !== true || !req.consent.optional[CONSENT_PURPOSES.LOCATION] ||
+      req.body.grant !== req.consent.optional[CONSENT_PURPOSES.LOCATION]) {
       return res.status(403).json({
         message: "Location consent is required.",
         code: "LOCATION_CONSENT_REQUIRED",
@@ -89,7 +104,7 @@ userRouter.post(
 
     return res.status(statusCodes[result.status] || 500)
       .json(result);
-  }
+  })
 );
 
 export default userRouter;

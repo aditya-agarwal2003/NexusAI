@@ -1,3 +1,4 @@
+import { allowsProviderDataCollection } from "./providerRouting.js";
 import { isMockAIMode } from "../config/openRouter.js";
 import { AppError } from "../utils/errors.js";
 import { estimateTokenCount } from "../utils/chatContext.js";
@@ -227,7 +228,7 @@ const mockProvider = {
 };
 
 const openRouterProvider = {
-  async generate({ model, messages, maxTokens, signal, timeoutMs }) {
+  async generate({ model, messages, maxTokens, signal, timeoutMs, dataCollection }) {
     const apiKey = process.env.OPENROUTER_API_KEY?.trim();
     if (!apiKey) {
       throw new AppError(
@@ -254,6 +255,9 @@ const openRouterProvider = {
           model,
           messages,
           max_tokens: maxTokens || DEFAULT_MAX_TOKENS,
+          provider: {
+            data_collection: dataCollection,
+          },
           stream: false,
         }),
         signal: combinedSignal,
@@ -319,7 +323,7 @@ const openRouterProvider = {
     }
   },
 
-  async stream({ model, messages, maxTokens, signal, timeoutMs, onDelta, onTTFT }) {
+  async stream({ model, messages, maxTokens, signal, timeoutMs, onDelta, onTTFT, dataCollection }) {
     const apiKey = process.env.OPENROUTER_API_KEY?.trim();
     if (!apiKey) {
       throw new AppError(
@@ -352,6 +356,9 @@ const openRouterProvider = {
           model,
           messages,
           max_tokens: maxTokens || DEFAULT_MAX_TOKENS,
+          provider: {
+            data_collection: dataCollection,
+          },
           stream: true,
           stream_options: { include_usage: true },
         }),
@@ -511,8 +518,13 @@ const executeWithRetries = async (mode, params) => {
   const overallDeadline = Date.now() + (params.overallTimeoutMs || DEFAULT_OVERALL_TIMEOUT_MS);
   const upstreamUsage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
   const diagnostics = [];
+  let canAllowDataCollection = Boolean(params.providerRoutingContext);
 
   for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
+    // Retries may narrow routing after a withdrawal, but never widen it.
+    if (canAllowDataCollection) {
+      canAllowDataCollection = await allowsProviderDataCollection(params.providerRoutingContext);
+    }
     const remainingBudgetMs = overallDeadline - Date.now();
     if (remainingBudgetMs <= 0) {
       throw new AppError("AI request exceeded overall timeout budget", 504, "AI_TIMEOUT");
@@ -522,6 +534,7 @@ const executeWithRetries = async (mode, params) => {
     try {
       const result = await fn({
         ...params,
+        dataCollection: canAllowDataCollection ? "allow" : "deny",
         timeoutMs: Math.min(params.timeoutMs || DEFAULT_ATTEMPT_TIMEOUT_MS, remainingBudgetMs),
       });
 
